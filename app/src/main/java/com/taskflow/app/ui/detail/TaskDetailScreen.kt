@@ -62,8 +62,8 @@ fun TaskDetailScreen(
     taskId: Long,
     onEditClick: (Long) -> Unit,
     onBackClick: () -> Unit,
-    onTaskDeleted: (com.taskflow.app.data.model.Task) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTaskDeleted: (com.taskflow.app.data.repository.TaskDeletion) -> Unit = {}
 ) {
     val viewModel: TaskDetailViewModel = viewModel(
         factory = TaskDetailViewModelFactory(taskRepository, subtaskRepository, taskId)
@@ -71,19 +71,10 @@ fun TaskDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    // Collect deletedTask — teruskan ke HomeScreen untuk Undo Snackbar.
-    LaunchedEffect(Unit) {
-        viewModel.deletedTask.collect { task ->
-            onTaskDeleted(task)
-        }
-    }
-
-    // Pop hanya setelah penghapusan benar-benar terkonfirmasi (state Deleted),
-    // BUKAN langsung setelah memanggil deleteTask() — menghindari race dengan Room.
     LaunchedEffect(uiState) {
-        if (uiState is TaskDetailUiState.Deleted) {
-            onBackClick()
-        }
+        val deleted = uiState as? TaskDetailUiState.Deleted ?: return@LaunchedEffect
+        onTaskDeleted(deleted.deletion)
+        onBackClick()
     }
 
     Scaffold(
@@ -288,7 +279,7 @@ fun TaskDetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("Delete Task") },
-            text = { Text("Are you sure you want to delete this task? This action cannot be undone.") },
+            text = { Text("Are you sure you want to delete this task?") },
             confirmButton = {
                 TextButton(
                     onClick = {

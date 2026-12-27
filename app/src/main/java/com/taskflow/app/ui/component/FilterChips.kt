@@ -43,11 +43,3 @@ fun FilterChips(
         }
     }
 }
-
-private val TaskFilter.label: String
-    get() = when (this) {
-        TaskFilter.ALL -> "All"
-        TaskFilter.PENDING -> "Pending"
-        TaskFilter.HIGH_PRIORITY -> "High Priority"
-        TaskFilter.COMPLETED -> "Completed"
-    }

@@ -9,14 +9,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 enum class TaskFilter {
-    ALL, PENDING, HIGH_PRIORITY, COMPLETED
+    ALL, PENDING, HIGH_PRIORITY, COMPLETED;
+
+    val label: String
+        get() = when (this) {
+            TaskFilter.ALL -> "All"
+            TaskFilter.PENDING -> "Pending"
+            TaskFilter.HIGH_PRIORITY -> "High Priority"
+            TaskFilter.COMPLETED -> "Completed"
+        }
 }
 
 enum class TaskSort {
-    NEWEST, OLDEST, PRIORITY_HIGH_FIRST, DUE_DATE
+    NEWEST, OLDEST, PRIORITY_HIGH_FIRST, DUE_DATE;
+
+    val label: String
+        get() = when (this) {
+            TaskSort.NEWEST -> "Newest"
+            TaskSort.OLDEST -> "Oldest"
+            TaskSort.PRIORITY_HIGH_FIRST -> "Priority"
+            TaskSort.DUE_DATE -> "Due Date"
+        }
 }
 
 data class MomentumSummary(
@@ -53,37 +70,19 @@ class HomeViewModel(
     @Volatile
     private var isObserving = false
 
-    init {
-        // Tidak langsung load — tunggu sampai ViewModel benar-benar digunakan.
-        // Ini memungkinkan test untuk memverifikasi initial state = Loading.
-    }
+    private var filter = TaskFilter.ALL
+    private var query = ""
+    private var sort = TaskSort.NEWEST
 
     private fun loadTasks() {
         viewModelScope.launch {
-            val currentSearch = (_uiState.value as? HomeUiState.Success)?.searchQuery ?: ""
-            val currentSort = (_uiState.value as? HomeUiState.Success)?.sort ?: TaskSort.NEWEST
             taskRepository.getAllTasks()
                 .catch { e ->
                     _uiState.value = HomeUiState.Error(e.message ?: "Unknown error")
                 }
                 .collect { tasks ->
                     allTasks = tasks
-                    val currentFilter = (_uiState.value as? HomeUiState.Success)?.filter
-                        ?: TaskFilter.ALL
-                    val filtered = applyFilter(tasks, currentFilter)
-                        .let { if (currentSearch.isNotBlank()) applySearch(it, currentSearch) else it }
-                        .let { applySort(it, currentSort) }
-                    _uiState.value = if (filtered.isEmpty() && tasks.isEmpty()) {
-                        HomeUiState.Empty
-                    } else {
-                        HomeUiState.Success(
-                            tasks = filtered,
-                            filter = currentFilter,
-                            searchQuery = currentSearch,
-                            sort = currentSort,
-                            momentum = computeMomentum(tasks)
-                        )
-                    }
+                    refreshList()
                 }
         }
     }
@@ -100,58 +99,30 @@ class HomeViewModel(
     }
 
     fun setFilter(filter: TaskFilter) {
-        val currentSearch = (_uiState.value as? HomeUiState.Success)?.searchQuery ?: ""
-        val currentSort = (_uiState.value as? HomeUiState.Success)?.sort ?: TaskSort.NEWEST
-        val filtered = applyFilter(allTasks, filter)
-            .let { if (currentSearch.isNotBlank()) applySearch(it, currentSearch) else it }
-            .let { applySort(it, currentSort) }
-        _uiState.value = if (filtered.isEmpty() && allTasks.isEmpty()) {
-            HomeUiState.Empty
-        } else {
-            HomeUiState.Success(
-                tasks = filtered,
-                filter = filter,
-                searchQuery = currentSearch,
-                sort = currentSort,
-                momentum = computeMomentum(allTasks)
-            )
-        }
+        this.filter = filter
+        refreshList()
     }
 
     fun setSearchQuery(query: String) {
-        val currentFilter = (_uiState.value as? HomeUiState.Success)?.filter
-            ?: TaskFilter.ALL
-        val currentSort = (_uiState.value as? HomeUiState.Success)?.sort ?: TaskSort.NEWEST
-        val filtered = applyFilter(allTasks, currentFilter)
-            .let { if (query.isNotBlank()) applySearch(it, query) else it }
-            .let { applySort(it, currentSort) }
-        _uiState.value = if (filtered.isEmpty() && allTasks.isEmpty()) {
-            HomeUiState.Empty
-        } else {
-            HomeUiState.Success(
-                tasks = filtered,
-                filter = currentFilter,
-                searchQuery = query,
-                sort = currentSort,
-                momentum = computeMomentum(allTasks)
-            )
-        }
+        this.query = query
+        refreshList()
     }
 
     fun setSort(sort: TaskSort) {
-        val currentFilter = (_uiState.value as? HomeUiState.Success)?.filter
-            ?: TaskFilter.ALL
-        val currentSearch = (_uiState.value as? HomeUiState.Success)?.searchQuery ?: ""
-        val filtered = applyFilter(allTasks, currentFilter)
-            .let { if (currentSearch.isNotBlank()) applySearch(it, currentSearch) else it }
-            .let { applySort(it, sort) }
-        _uiState.value = if (filtered.isEmpty() && allTasks.isEmpty()) {
+        this.sort = sort
+        refreshList()
+    }
+
+    private fun refreshList() {
+        _uiState.value = if (allTasks.isEmpty()) {
             HomeUiState.Empty
         } else {
+            val filtered = applyFilter(allTasks, filter)
+            val matches = if (query.isBlank()) filtered else applySearch(filtered, query)
             HomeUiState.Success(
-                tasks = filtered,
-                filter = currentFilter,
-                searchQuery = currentSearch,
+                tasks = applySort(matches, sort),
+                filter = filter,
+                searchQuery = query,
                 sort = sort,
                 momentum = computeMomentum(allTasks)
             )
@@ -160,18 +131,13 @@ class HomeViewModel(
 
     fun toggleComplete(task: Task) {
         viewModelScope.launch {
-            val updated = task.copy(
-                completed = !task.completed,
-                updatedAt = System.currentTimeMillis()
-            )
-            taskRepository.updateTask(updated)
-        }
-    }
-
-    /** Undo delete — re-insert task yang baru dihapus. */
-    fun undoDelete(task: Task) {
-        viewModelScope.launch {
-            taskRepository.insertTask(task.copy(id = 0))
+            try {
+                taskRepository.toggleComplete(task.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = HomeUiState.Error("Gagal memperbarui status tugas.")
+            }
         }
     }
 

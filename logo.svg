@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <title>TaskFlow</title>
+  <rect width="108" height="108" rx="29" fill="#6735E8"/>
+  <path fill="#FFFFFF" d="M18 51C15 47 18 42 23 42H31Q36 42 39 46L48 57L69 29Q72 25 77 25H87C91 25 93 29 90 33L56 78C52 83 45 83 41 78Z"/>
+  <path fill="#C1FF43" d="M64 78L82 54Q84 51 88 51H91Q94 51 92 54L75 77Q72 81 68 81H65Q62 81 64 78Z"/>
+</svg>

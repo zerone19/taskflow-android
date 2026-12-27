@@ -5,6 +5,7 @@ import com.taskflow.app.data.local.toDomain
 import com.taskflow.app.data.local.toEntity
 import com.taskflow.app.data.model.Task
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -35,8 +36,19 @@ class DefaultTaskRepository(
         return taskDao.insertTask(task.toEntity())
     }
 
-    override suspend fun updateTask(task: Task) {
-        taskDao.updateTask(task.toEntity())
+    override fun observeTask(id: Long): Flow<Task?> =
+        taskDao.observeTask(id).map { it?.toDomain() }
+
+    override suspend fun toggleComplete(id: Long) {
+        taskDao.toggleComplete(id, System.currentTimeMillis())
+    }
+
+    override suspend fun updateTask(task: Task): Boolean =
+        taskDao.updatePreservingReminder(task.toEntity()) == 1
+
+    override suspend fun deleteForUndo(id: Long): TaskDeletion? {
+        val snapshot = taskDao.deleteWithSnapshot(id) ?: return null
+        return TaskDeletion(snapshot.task.toDomain()) { taskDao.restore(snapshot) }
     }
 
     override suspend fun deleteTask(task: Task) {
@@ -45,5 +57,11 @@ class DefaultTaskRepository(
 
     override suspend fun deleteExpiredTasks(now: Long) {
         taskDao.deleteExpiredTasks(now)
+    }
+
+    override suspend fun getTasksDueNow(now: Long): List<Task> {
+        return taskDao.getTasksDueNow(now)
+            .map { entities -> entities.map { it.toDomain() } }
+            .first()
     }
 }

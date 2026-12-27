@@ -7,6 +7,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.taskflow.app.data.local.testing.FakeTaskDao
 import com.taskflow.app.data.model.Priority
 import com.taskflow.app.data.model.Task
@@ -17,11 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * UI test untuk TaskFormScreen — alur kritis "Add Task":
- * validasi title wajib diisi, pilih priority, dan save.
- * Memakai FakeTaskDao (in-memory) supaya tidak perlu Room sungguhan.
- */
+/** UI test untuk TaskFormScreen — alur kritis "Add Task": validasi title wajib diisi, priority, save. */
 class TaskFormScreenTest {
 
     @get:Rule
@@ -30,17 +31,31 @@ class TaskFormScreenTest {
     private fun fakeRepository(): DefaultTaskRepository =
         DefaultTaskRepository(FakeTaskDao())
 
-    @Test
-    fun form_displaysTitleDescriptionPriorityAndButtons() {
+    private fun TaskFormScreenTest.isolatedSetContent(content: @Composable () -> Unit) {
         composeTestRule.setContent {
             TaskFlowThemeForTest {
-                TaskFormScreen(
-                    taskRepository = fakeRepository(),
-                    taskId = null,
-                    onSaveClick = {},
-                    onCancelClick = {}
-                )
+                // Setiap test dapat ViewModel sendiri, supaya test independen.
+                val store = ViewModelStore()
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides object : ViewModelStoreOwner {
+                        override val viewModelStore: ViewModelStore = store
+                    }
+                ) {
+                    content()
+                }
             }
+        }
+    }
+
+    @Test
+    fun form_displaysTitleDescriptionPriorityAndButtons() {
+        isolatedSetContent {
+            TaskFormScreen(
+                taskRepository = fakeRepository(),
+                taskId = null,
+                onSaveClick = {},
+                onCancelClick = {}
+            )
         }
 
         composeTestRule.onNodeWithText("New Task").assertIsDisplayed()
@@ -57,15 +72,13 @@ class TaskFormScreenTest {
     @Test
     fun saveWithBlankTitle_showsValidationError() {
         var saved = false
-        composeTestRule.setContent {
-            TaskFlowThemeForTest {
-                TaskFormScreen(
-                    taskRepository = fakeRepository(),
-                    taskId = null,
-                    onSaveClick = { saved = true },
-                    onCancelClick = {}
-                )
-            }
+        isolatedSetContent {
+            TaskFormScreen(
+                taskRepository = fakeRepository(),
+                taskId = null,
+                onSaveClick = { saved = true },
+                onCancelClick = {}
+            )
         }
 
         // Jangan isi title, langsung Save
@@ -82,15 +95,13 @@ class TaskFormScreenTest {
         val repository = DefaultTaskRepository(dao)
         var saved = false
 
-        composeTestRule.setContent {
-            TaskFlowThemeForTest {
-                TaskFormScreen(
-                    taskRepository = repository,
-                    taskId = null,
-                    onSaveClick = { saved = true },
-                    onCancelClick = {}
-                )
-            }
+        isolatedSetContent {
+            TaskFormScreen(
+                taskRepository = repository,
+                taskId = null,
+                onSaveClick = { saved = true },
+                onCancelClick = {}
+            )
         }
 
         composeTestRule.onNodeWithText("Title *").performTextInput("Belajar Compose Testing")
@@ -107,15 +118,13 @@ class TaskFormScreenTest {
 
     @Test
     fun prioritySelection_changesSelectedChip() {
-        composeTestRule.setContent {
-            TaskFlowThemeForTest {
-                TaskFormScreen(
-                    taskRepository = fakeRepository(),
-                    taskId = null,
-                    onSaveClick = {},
-                    onCancelClick = {}
-                )
-            }
+        isolatedSetContent {
+            TaskFormScreen(
+                taskRepository = fakeRepository(),
+                taskId = null,
+                onSaveClick = {},
+                onCancelClick = {}
+            )
         }
 
         // Default MEDIUM selected; klik HIGH
@@ -129,15 +138,13 @@ class TaskFormScreenTest {
 
     @Test
     fun editMode_showsEditTaskTitle() {
-        composeTestRule.setContent {
-            TaskFlowThemeForTest {
-                TaskFormScreen(
-                    taskRepository = fakeRepository(),
-                    taskId = 1L,
-                    onSaveClick = {},
-                    onCancelClick = {}
-                )
-            }
+        isolatedSetContent {
+            TaskFormScreen(
+                taskRepository = fakeRepository(),
+                taskId = 1L,
+                onSaveClick = {},
+                onCancelClick = {}
+            )
         }
 
         composeTestRule.onNodeWithText("Edit Task").assertIsDisplayed()

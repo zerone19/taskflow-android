@@ -12,6 +12,7 @@ val SpaceSM: Dp = 8.dp
 val SpaceMD: Dp = 16.dp
 val SpaceLG: Dp = 24.dp
 val SpaceXL: Dp = 32.dp
+val SpaceXXS: Dp = 2.dp
 
 val MarginMobile: Dp = 16.dp
 val MarginTablet: Dp = 24.dp

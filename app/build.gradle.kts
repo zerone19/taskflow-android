@@ -15,16 +15,23 @@ android {
         applicationId = "com.taskflow.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
+
+    val unsignedRelease = providers.gradleProperty("unsignedRelease").orNull == "true"
+
     signingConfigs {
         create("release") {
             val keystorePropsFile = rootProject.file("keystore.properties")
-            if (keystorePropsFile.exists()) {
+            if (!unsignedRelease && keystorePropsFile.exists()) {
                 val keystoreProps = Properties()
                 keystorePropsFile.inputStream().use { keystoreProps.load(it) }
                 storeFile = file(keystoreProps.getProperty("storeFile"))
@@ -37,8 +44,7 @@ android {
 
     buildTypes {
         release {
-            // Signed release build via keystore.properties (gitignored, outside repo)
-            signingConfig = signingConfigs.getByName("release")
+            if (!unsignedRelease) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -58,6 +64,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -65,6 +72,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.core)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
@@ -87,7 +95,6 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.ui.test.manifest)
-    // Espresso 3.7.0+ wajib untuk Android 17 / SDK 37 (versi lama pakai reflection yg dihapus)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.monitor)

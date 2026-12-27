@@ -8,6 +8,7 @@ on:
 
 jobs:
   build:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -15,52 +16,62 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-
-      - name: Override Gradle version to 8.11.1 (JDK 17 compatible)
-        run: |
-          sed -i 's|gradle-8.14.5-bin.zip|gradle-8.11.1-bin.zip|' gradle/wrapper/gradle-wrapper.properties
+          java-version: "21"
 
       - name: Setup Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Decode keystore
-        run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Verify source
+        run: ./gradlew --no-daemon -PunsignedRelease=true testDebugUnitTest lintDebug
 
-      - name: Write keystore.properties
+      - name: Build signed APK and app bundle
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -eu
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.jks" keystore.properties' EXIT
+          printf '%s' "${KEYSTORE:?Missing signing keystore}" | base64 -d > "$RUNNER_TEMP/release.jks"
           {
             echo "storeFile=$RUNNER_TEMP/release.jks"
-            echo "storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
-            echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}"
-            echo "keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}"
+            echo "storePassword=${STORE_PASSWORD:?Missing store password}"
+            echo "keyAlias=${KEY_ALIAS:?Missing key alias}"
+            echo "keyPassword=${KEY_PASSWORD:?Missing key password}"
           } > keystore.properties
+          ./gradlew --no-daemon assembleRelease bundleRelease
 
-      - name: Build Release APK & AAB
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
-
-      - name: Rename outputs
+      - name: Check version and signing certificate
         run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='${GITHUB_REF_NAME#v}'" "$RUNNER_TEMP/badging.txt"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          # Same signing identity as the APK distributed in GitHub Release v1.0.2.
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 261d5d5d5dac731ba2c74398eef3aac4e28ec64f0ff6c95b00227840110297ef' "$RUNNER_TEMP/cert.txt"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/TaskFlow-${{ github.ref_name }}.apk
-          cp app/build/outputs/bundle/release/app-release.aab dist/TaskFlow-${{ github.ref_name }}.aab
+          cp "$apk" "dist/TaskFlow-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/TaskFlow-$GITHUB_REF_NAME.aab"
+          (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
 
-      - name: Upload APK & AAB to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/TaskFlow-${{ github.ref_name }}.apk
-            dist/TaskFlow-${{ github.ref_name }}.aab
-          generate_release_notes: true
-          draft: false
-          prerelease: false
+      - name: Publish GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="releases/RELEASE_NOTES_$GITHUB_REF_NAME.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "TaskFlow $GITHUB_REF_NAME" "${args[@]}" dist/*

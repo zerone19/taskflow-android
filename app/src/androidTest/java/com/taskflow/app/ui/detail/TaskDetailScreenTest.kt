@@ -6,9 +6,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.taskflow.app.data.local.testing.FakeSubtaskDao
 import com.taskflow.app.data.local.testing.FakeTaskDao
 import com.taskflow.app.data.model.Priority
 import com.taskflow.app.data.model.Task
+import com.taskflow.app.data.model.Subtask
+import com.taskflow.app.data.repository.DefaultSubtaskRepository
 import com.taskflow.app.data.repository.DefaultTaskRepository
 import com.taskflow.app.ui.component.TaskFlowThemeForTest
 import org.junit.Assert.assertFalse
@@ -16,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/**
+/***
  * UI test untuk TaskDetailScreen — alur kritis:
  * tampilkan detail task, toggle complete, delete dengan konfirmasi dialog.
  */
@@ -40,6 +43,7 @@ class TaskDetailScreenTest {
             TaskFlowThemeForTest {
                 TaskDetailScreen(
                     taskRepository = repo,
+                    subtaskRepository = FakeSubtaskRepository(),
                     taskId = id,
                     onEditClick = {},
                     onBackClick = {}
@@ -64,6 +68,7 @@ class TaskDetailScreenTest {
             TaskFlowThemeForTest {
                 TaskDetailScreen(
                     taskRepository = repo,
+                    subtaskRepository = FakeSubtaskRepository(),
                     taskId = id,
                     onEditClick = {},
                     onBackClick = {}
@@ -88,6 +93,7 @@ class TaskDetailScreenTest {
             TaskFlowThemeForTest {
                 TaskDetailScreen(
                     taskRepository = repo,
+                    subtaskRepository = FakeSubtaskRepository(),
                     taskId = id,
                     onEditClick = {},
                     onBackClick = { backClicked = true }
@@ -102,7 +108,7 @@ class TaskDetailScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Delete Task").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "Are you sure you want to delete this task? This action cannot be undone."
+            "Are you sure you want to delete this task?"
         ).assertIsDisplayed()
 
         // Sebelum konfirmasi: task belum terhapus
@@ -125,6 +131,7 @@ class TaskDetailScreenTest {
             TaskFlowThemeForTest {
                 TaskDetailScreen(
                     taskRepository = repo,
+                    subtaskRepository = FakeSubtaskRepository(),
                     taskId = id,
                     onEditClick = {},
                     onBackClick = {}
@@ -142,5 +149,34 @@ class TaskDetailScreenTest {
 
         // Task masih ada
         assertFalse("task harus tetap ada setelah cancel delete", dao.getTasksSync().isEmpty())
+    }
+}
+
+/***
+ * FakeSubtaskRepository untuk testing.
+ * Mengembalikan daftar kosong, tidak melakukan operasi DB nyata.
+ */
+class FakeSubtaskRepository : com.taskflow.app.data.repository.SubtaskRepository {
+
+    private val _subtasks = mutableListOf<Subtask>()
+
+    override fun getSubtasksForTask(taskId: Long): kotlinx.coroutines.flow.Flow<List<Subtask>> {
+        return kotlinx.coroutines.flow.MutableStateFlow(_subtasks)
+    }
+
+    override suspend fun insertSubtask(subtask: Subtask): Long {
+        _subtasks.add(subtask)
+        return subtask.id
+    }
+
+    override suspend fun updateSubtask(subtask: Subtask) {
+        val index = _subtasks.indexOfFirst { it.id == subtask.id }
+        if (index >= 0) {
+            _subtasks[index] = subtask
+        }
+    }
+
+    override suspend fun deleteSubtasksForTask(taskId: Long) {
+        _subtasks.removeAll { it.taskId == taskId }
     }
 }

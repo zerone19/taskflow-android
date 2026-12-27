@@ -1,31 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  TaskFlow logo — vector drawable.
-  Flat design: indigo squircle background + white rounded checkmark + cyan accent dot.
-  Dibuat dari design/taskflow_app_icon/screen.png (sesuai instruksi Master).
-  Vector → tajam di semua resolusi (mipmap-anydpi / launcher adaptive).
--->
+<!-- TaskFlow, source: logo.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Background indigo dengan sudut tumpul (squircle, radius ~22%) -->
-    <path
-        android:fillColor="#4F46E5"
-        android:pathData="M24,0 L84,0 A24,24 0 0 1 108,24 L108,84 A24,24 0 0 1 84,108 L24,108 A24,24 0 0 1 0,84 L0,24 A24,24 0 0 1 24,0 Z" />
-
-    <!-- White rounded checkmark (stroke caps & join rounded) -->
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="9"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M33,55 L47,69 L77,38" />
-
-    <!-- Cyan accent dot, lower-right -->
-    <path
-        android:fillColor="#38BDF8"
-        android:pathData="M76,80 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+    <path android:fillColor="#6735E8"
+        android:pathData="M29,0H79A29,29 0,0 1,108 29V79A29,29 0,0 1,79 108H29A29,29 0,0 1,0 79V29A29,29 0,0 1,29 0Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M18 51C15 47 18 42 23 42H31Q36 42 39 46L48 57L69 29Q72 25 77 25H87C91 25 93 29 90 33L56 78C52 83 45 83 41 78Z" />
+    <path android:fillColor="#C1FF43"
+        android:pathData="M64 78L82 54Q84 51 88 51H91Q94 51 92 54L75 77Q72 81 68 81H65Q62 81 64 78Z" />
 </vector>

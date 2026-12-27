@@ -1,46 +1,14 @@
-# Requirements
+# Kebutuhan TaskFlow
 
-## Functional Requirements
+Pengguna dapat merencanakan hari tanpa akun, jaringan atau izin notifikasi. Gunakan Kotlin, Compose Material 3 dan Room. Pertahankan dukungan API 24, tema terang dan gelap, ponsel serta tablet. Hindari dependensi tambahan tanpa kebutuhan teknis.
 
-### Home
+## Kriteria penerimaan tahap pertama
 
-- Menampilkan daftar task.
-- Menampilkan status task.
-- Menampilkan empty state ketika belum ada task.
-- User dapat membuka detail task.
-- User dapat menuju form pembuatan task.
+1. Saat dibuka, Hari Ini menunjukkan tugas terlambat, agenda lokal dan jeda. Kalender dan Tugas memakai data yang sama. Pergantian hari memperbarui status.
+2. Pengguna bisa mencatat tugas hanya dengan judul, kemudian mengatur pengerjaan terpisah dari tenggat. Kegiatan wajib bertanggal. Tugas dan kegiatan dapat ditandai selesai atau dibatalkan dari detail.
+3. Jadwal dapat dipindah, diedit dan dihapus dengan konfirmasi. Urungkan memulihkan ID dan subtugas. Perubahan yang gagal tidak boleh menghapus draf.
+4. Pengingat opsional tetap bisa diatur setelah izin ditolak. Notifikasi membuka detail terbaru atau menjelaskan bahwa item sudah hilang.
+5. Peningkatan dari Room 6 menjaga data dan menghentikan hapus otomatis. Bersihkan kredensial layanan lama pada perangkat saat aplikasi dibuka.
+6. Bedakan memuat, kosong, hasil pencarian kosong dan gagal. Sediakan coba lagi tanpa reset. Pastikan tombol simpan dan hasil pencarian terjangkau saat keyboard terbuka.
 
-### Add Task
-
-- User dapat memasukkan title.
-- User dapat memasukkan description.
-- User dapat memilih priority.
-- User dapat menyimpan task.
-- Input harus divalidasi.
-
-### Task Detail
-
-- Menampilkan detail task.
-- User dapat menandai task sebagai selesai.
-- User dapat mengedit task.
-- User dapat menghapus task.
-- Operasi destructive harus diperlakukan hati-hati.
-
-## UI States
-
-Screen yang relevan harus mempertimbangkan:
-
-- Loading
-- Success
-- Empty
-- Error
-- Offline jika persistence/network behavior membutuhkannya
-
-## Constraints
-
-- Gunakan Kotlin.
-- Gunakan Jetpack Compose untuk UI baru.
-- Gunakan Material 3.
-- Jangan membuat dependency yang tidak diperlukan.
-- Jangan mengubah konfigurasi Gradle secara sembarangan.
-- Jangan mengarang requirement yang belum ditentukan.
+Uji dengan [skenario penerimaan](USER_FLOW.md#8-skenario-penerimaan-sebelum-mengganti-alur-lama). Pengulangan, minggu dan tunda mengikuti stabilisasi alur satu kali. Sinkronisasi akun dan kolaborasi di luar tahap ini.

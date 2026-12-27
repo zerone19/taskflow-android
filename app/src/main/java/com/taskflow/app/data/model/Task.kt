@@ -25,5 +25,12 @@ data class Task(
     val updatedAt: Long = System.currentTimeMillis(),
     val dueDate: Long? = null,       // epoch millis; null = tidak ada deadline
     val tags: List<String> = emptyList(),  // disimpan sebagai comma-separated String di DB
+    val cancelled: Boolean = false,
+    val isEvent: Boolean = false,
+    val planDay: String? = null,
+    val startAt: Long? = null,
+    val endAt: Long? = null,
+    val dueDay: String? = null,
+    val reminderAt: Long? = null,
     val expiresAt: Long? = null      // epoch millis; null = tidak ada expiry
 )

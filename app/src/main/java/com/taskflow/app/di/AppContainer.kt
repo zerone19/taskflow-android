@@ -7,10 +7,6 @@ import com.taskflow.app.data.repository.DefaultTaskRepository
 import com.taskflow.app.data.repository.SubtaskRepository
 import com.taskflow.app.data.repository.TaskRepository
 
-/**
- * Manual Dependency Injection container.
- * Tanpa Hilt/Koin — cukup untuk sandbox (sesuai proposal arsitektur).
- */
 interface AppContainer {
     val taskRepository: TaskRepository
     val subtaskRepository: SubtaskRepository

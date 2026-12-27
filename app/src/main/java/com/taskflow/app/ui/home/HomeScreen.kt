@@ -1,37 +1,46 @@
 package com.taskflow.app.ui.home
 
+import android.view.View
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
@@ -40,10 +49,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,68 +65,55 @@ import com.taskflow.app.ui.component.EmptyState
 import com.taskflow.app.ui.component.FilterChips
 import com.taskflow.app.ui.component.MomentumCard
 import com.taskflow.app.ui.component.TaskCard
+import com.taskflow.app.ui.component.TaskSortChip
+import com.taskflow.app.ui.theme.MarginMobile
 import com.taskflow.app.ui.theme.SpaceMD
 import com.taskflow.app.ui.theme.SpaceSM
+import com.taskflow.app.ui.theme.SpaceXS
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.wrapContentWidth
 
 /**
- * HomeScreen — stateless composable.
- * Menampilkan task list, empty state, filter chips, FAB.
+ * HomeScreen — modern corporate design (per DESIGN.md + screen.png).
+ *
+ * Anatomy:
+ * 1. TopAppBar (top left): logo + "TaskFlow" + "Personal Workspace"
+ *    TopAppBar actions (top right): "Sprint Ready" pill + search + theme + menu
+ * 2. Search mode: full-width TextField di atas TopAppBar
+ * 3. Empty state: logo + "No tasks yet" + substate + "Create Task" pill button
+ * 4. Success: SummaryCard + Filter/Sort chips row + task list
+ * 5. FAB "New Task" (umum, posisi default Scaffold = bottom-right)
+ * 6. Bottom navigation (TaskFlowNavHost): Hari Ini / Kalender / Tugas / Activity
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     taskRepository: TaskRepository,
     onTaskClick: (Long) -> Unit,
     onAddTaskClick: () -> Unit,
-    deletedTask: com.taskflow.app.data.model.Task? = null,
-    onUndoConsumed: () -> Unit = {},
+    modifier: Modifier = Modifier,
     isDarkMode: Boolean = false,
-    onToggleTheme: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    onToggleTheme: (Boolean) -> Unit = {}
 ) {
     val viewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(taskRepository)
     )
-    // Panggil dari LaunchedEffect, BUKAN langsung di body composable —
-    // body composable dieksekusi ulang setiap recomposition.
     LaunchedEffect(Unit) {
         viewModel.startObserving()
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var isSearching by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
-    // Reset search saat kembali ke Home (navigasi dari detail/form).
-    // isSearching & searchQuery adalah state lokal — reset di sini supaya
-    // user tidak melihat hasil search lama yang membingungkan.
     LaunchedEffect(Unit) {
-        isSearching = false
-        searchQuery = ""
-        viewModel.setSearchQuery("")
-    }
-
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // Tampilkan Undo Snackbar ketika ada task yang baru dihapus.
-    LaunchedEffect(deletedTask) {
-        deletedTask?.let { task ->
-            val result = snackbarHostState.showSnackbar(
-                message = "Task deleted",
-                actionLabel = "UNDO",
-                duration = SnackbarDuration.Short
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                viewModel.undoDelete(task)
-            }
-            onUndoConsumed()
-        }
+        if (isSearching) viewModel.setSearchQuery(searchQuery)
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (isSearching) {
+                // Search mode: full-width TextField
                 TextField(
                     value = searchQuery,
                     onValueChange = { q ->
@@ -141,33 +139,69 @@ fun HomeScreen(
                     singleLine = true
                 )
             } else {
+                // Modern top bar: brand left + "Sprint Ready" pill & actions right
                 TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Logo
                             Image(
                                 painter = painterResource(R.drawable.ic_taskflow_logo),
                                 contentDescription = "TaskFlow logo",
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(40.dp),
+                                contentScale = ContentScale.Fit
                             )
                             Spacer(modifier = Modifier.width(SpaceSM))
-                            Text("TaskFlow")
+                            // Title + subtitle — wrapContentWidth agar tidak memenuhi lebar
+                            Column(
+                                horizontalAlignment = Alignment.Start,
+                                modifier = Modifier
+                                    .wrapContentWidth()
+                            ) {
+                                Text(
+                                    text = "TaskFlow",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Personal Workspace",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     },
                     actions = {
+                        // Search
                         IconButton(onClick = { isSearching = true }) {
-                            Icon(Icons.Filled.Search, contentDescription = "Search tasks")
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Search tasks",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                        // Theme toggle
                         IconButton(onClick = { onToggleTheme(!isDarkMode) }) {
                             Icon(
                                 imageVector = if (isDarkMode) Icons.Filled.LightMode
                                 else Icons.Filled.DarkMode,
                                 contentDescription = if (isDarkMode) "Switch to light mode"
-                                else "Switch to dark mode"
+                                else "Switch to dark mode",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        // Menu
+                        IconButton(onClick = { /* more options */ }) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                 )
             }
@@ -182,11 +216,9 @@ fun HomeScreen(
     ) { paddingValues ->
         when (val state = uiState) {
             is HomeUiState.Loading -> {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                )
+                Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
             }
 
             is HomeUiState.Empty -> {
@@ -213,44 +245,41 @@ fun HomeScreen(
             }
 
             is HomeUiState.Success -> {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(paddingValues),
-                        contentPadding = PaddingValues(SpaceMD),
-                        verticalArrangement = Arrangement.spacedBy(SpaceSM)
-                    ) {
-                        item {
-                            MomentumCard(momentum = state.momentum)
-                        }
-                        item {
-                            FilterChips(
-                                selectedFilter = state.filter,
-                                onFilterSelected = viewModel::setFilter
-                            )
-                        }
-                        item {
-                            LazyRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(SpaceSM)
-                            ) {
-                                items(TaskSort.entries.toList()) { sort ->
-                                    FilterChip(
-                                        selected = sort == state.sort,
-                                        onClick = { viewModel.setSort(sort) },
-                                        label = { Text(sort.label) }
-                                    )
-                                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(paddingValues),
+                    contentPadding = PaddingValues(start = SpaceMD, end = SpaceMD, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(SpaceSM)
+                ) {
+                    item {
+                        SummaryCard(
+                            totalTasks = state.momentum.total,
+                            completed = state.momentum.completed,
+                            remaining = state.momentum.remaining,
+                            progressPercent = state.momentum.progressPercent
+                        )
+                        FilterChips(
+                            selectedFilter = state.filter,
+                            onFilterSelected = viewModel::setFilter
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(SpaceSM)) {
+                            items(TaskSort.entries.toList()) { sort ->
+                                TaskSortChip(
+                                    sort = sort,
+                                    selected = sort == state.sort,
+                                    onClick = { viewModel.setSort(sort) }
+                                )
                             }
                         }
-                        items(state.tasks, key = { it.id }) { task ->
-                            TaskCard(
-                                task = task,
-                                onToggleComplete = { viewModel.toggleComplete(it) },
-                                onClick = { onTaskClick(task.id) }
-                            )
+                        if (state.tasks.isEmpty()) {
+                            Text("Tidak ada tugas yang cocok.", modifier = Modifier.padding(SpaceMD))
                         }
+                    }
+                    items(state.tasks, key = { it.id }) { task ->
+                        TaskCard(
+                            task = task,
+                            onToggleComplete = viewModel::toggleComplete,
+                            onClick = { onTaskClick(task.id) }
+                        )
                     }
                 }
             }
@@ -258,10 +287,129 @@ fun HomeScreen(
     }
 }
 
-private val TaskSort.label: String
-    get() = when (this) {
-        TaskSort.NEWEST -> "Newest"
-        TaskSort.OLDEST -> "Oldest"
-        TaskSort.PRIORITY_HIGH_FIRST -> "Priority"
-        TaskSort.DUE_DATE -> "Due Date"
+@Composable
+private fun SummaryCard(
+    totalTasks: Int,
+    completed: Int,
+    remaining: Int,
+    progressPercent: Int,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = SpaceMD, vertical = SpaceSM)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .padding(SpaceMD),
+        verticalArrangement = Arrangement.spacedBy(SpaceXS)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.BarChart,
+                    contentDescription = "Daily Overview",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(SpaceMD)
+                )
+                Spacer(modifier = Modifier.width(SpaceXS))
+                Text(
+                    text = "Daily Overview",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = "$progressPercent% Completed",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetricPill(
+                label = "Total Tasks",
+                value = totalTasks.toString(),
+                modifier = Modifier.weight(1f),
+                isSecondary = false
+            )
+            MetricPill(
+                label = "Completed",
+                value = completed.toString(),
+                modifier = Modifier.weight(1f),
+                isSecondary = true
+            )
+            MetricPill(
+                label = "Remaining",
+                value = remaining.toString(),
+                modifier = Modifier.weight(1f),
+                isSecondary = false
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(((progressPercent * 100).toFloat() / 100f))
+                    .height(8.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                if (progressPercent > 0) {
+                    Text(
+                        text = "$progressPercent%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun MetricPill(
+    label: String,
+    value: String,
+    isSecondary: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(if (isSecondary) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(horizontal = SpaceMD, vertical = SpaceXS),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isSecondary) MaterialTheme.colorScheme.onSecondaryContainer
+            else MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(SpaceXS))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isSecondary) MaterialTheme.colorScheme.onSecondaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}

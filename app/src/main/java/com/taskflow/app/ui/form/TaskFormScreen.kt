@@ -2,6 +2,8 @@ package com.taskflow.app.ui.form
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,23 +43,25 @@ import com.taskflow.app.ui.theme.MarginMobile
 import com.taskflow.app.ui.theme.SpaceLG
 import com.taskflow.app.ui.theme.SpaceMD
 import com.taskflow.app.ui.theme.SpaceSM
+import com.taskflow.app.worker.ReminderScheduler
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskFormScreen(
     taskRepository: TaskRepository,
+    modifier: Modifier = Modifier,
     taskId: Long? = null,
     onSaveClick: () -> Unit,
-    onCancelClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onCancelClick: () -> Unit
 ) {
     val viewModel: TaskFormViewModel = viewModel(
         factory = TaskFormViewModelFactory(taskRepository, taskId)
     )
     val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
@@ -115,19 +120,19 @@ fun TaskFormScreen(
                 onValueChange = viewModel::onDescriptionChange,
                 label = { Text("Description") },
                 modifier = Modifier.fillMaxWidth(),
-                minLines = 3
-            )
-
-            Spacer(modifier = Modifier.height(SpaceMD))
-
-            Text(
-                text = "Priority",
-                style = MaterialTheme.typography.labelLarge
+                minLines = 1
             )
 
             Spacer(modifier = Modifier.height(SpaceSM))
 
-            Row(
+            Text(
+                text = "Priority",
+                style = MaterialTheme.typography.labelMedium
+            )
+
+            Spacer(modifier = Modifier.height(SpaceSM))
+
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SpaceSM)
             ) {
@@ -140,11 +145,11 @@ fun TaskFormScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(SpaceMD))
+            Spacer(modifier = Modifier.height(SpaceSM))
 
             Text(
                 text = "Due Date",
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelMedium
             )
 
             Spacer(modifier = Modifier.height(SpaceSM))
@@ -169,16 +174,16 @@ fun TaskFormScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(SpaceMD))
+            Spacer(modifier = Modifier.height(SpaceSM))
 
             Text(
                 text = "Tags",
-                style = MaterialTheme.typography.labelLarge
+                style = MaterialTheme.typography.labelMedium
             )
 
             Spacer(modifier = Modifier.height(SpaceSM))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SpaceSM)
             ) {
@@ -191,29 +196,32 @@ fun TaskFormScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(SpaceMD))
+            Spacer(modifier = Modifier.height(SpaceSM))
 
             Text(
-                text = "Auto-Delete (permanen, tanpa undo)",
-                style = MaterialTheme.typography.labelLarge
+                text = formState.savedExpiry?.let {
+                    val date = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.getDefault()).format(Date(it))
+                    "Hapus otomatis mulai $date (permanen)"
+                } ?: "Hapus otomatis (permanen)",
+                style = MaterialTheme.typography.labelMedium
             )
 
             Spacer(modifier = Modifier.height(SpaceSM))
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SpaceSM)
             ) {
                 listOf<Int?>(null, 1, 7, 30).forEach { days ->
                     FilterChip(
-                        selected = formState.expiryDays == days,
+                        selected = formState.savedExpiry == null && formState.expiryDays == days,
                         onClick = { viewModel.onExpiryChange(days) },
-                        label = { Text(if (days == null) "No" else "$days hari") }
+                        label = { Text(if (days == null) "Tidak" else "$days hari") }
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(SpaceLG))
+            Spacer(modifier = Modifier.height(SpaceSM))
 
             formState.saveError?.let { error ->
                 Text(
@@ -237,9 +245,16 @@ fun TaskFormScreen(
                 }
 
                 Button(
-                    onClick = { viewModel.save(onSaveClick) },
+                    onClick = {
+                        viewModel.save { result ->
+                            // Jadwalkan ulang reminder tiap kali task disimpan.
+                            // dueDate null / sudah lewat → work lama dibatalkan.
+                            ReminderScheduler.schedule(context, result.taskId, result.dueDate)
+                            onSaveClick()
+                        }
+                    },
                     modifier = Modifier.weight(1f),
-                    enabled = !formState.isSaving
+                    enabled = formState.canSave && !formState.isSaving
                 ) {
                     Text(if (formState.isSaving) "Saving..." else "Save")
                 }

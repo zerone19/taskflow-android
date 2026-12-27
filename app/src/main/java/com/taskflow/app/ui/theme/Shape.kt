@@ -8,8 +8,8 @@ import androidx.compose.ui.unit.dp
 
 val TaskFlowShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),    // status indicator, badge kecil
-    small = RoundedCornerShape(8.dp),          // text field, chip, dropdown
-    medium = RoundedCornerShape(12.dp),        // ElevatedCard, bottom sheet
+    small = RoundedCornerShape(14.dp),          // text field, chip, dropdown
+    medium = RoundedCornerShape(18.dp),        // ElevatedCard, bottom sheet
     large = RoundedCornerShape(24.dp),         // FAB, search bar, AlertDialog
     extraLarge = RoundedCornerShape(28.dp)     // AlertDialog (large shape)
 )

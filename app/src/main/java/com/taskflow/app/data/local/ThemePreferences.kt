@@ -5,33 +5,26 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.taskflow.app.data.model.AppTheme
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "theme_prefs")
 
-/**
- * Menyimpan preferensi tema user (dark mode on/off).
- * null = ikut sistem (default).
- */
 class ThemePreferences(private val context: Context) {
+    private val legacyDarkMode = booleanPreferencesKey("dark_mode")
+    private val themeKey = stringPreferencesKey("theme_id")
 
-    private val darkModeKey = booleanPreferencesKey("dark_mode")
-
-    val isDarkMode: Flow<Boolean?> = context.dataStore.data.map { prefs ->
-        prefs[darkModeKey]
+    val theme: Flow<AppTheme> = context.dataStore.data.map { prefs ->
+        AppTheme.fromPreferences(prefs[themeKey], prefs[legacyDarkMode])
     }
 
-    suspend fun setDarkMode(enabled: Boolean) {
+    suspend fun setTheme(theme: AppTheme) {
         context.dataStore.edit { prefs ->
-            prefs[darkModeKey] = enabled
-        }
-    }
-
-    suspend fun clearDarkMode() {
-        context.dataStore.edit { prefs ->
-            prefs.remove(darkModeKey)
+            prefs.remove(legacyDarkMode)
+            prefs[themeKey] = theme.id
         }
     }
 }

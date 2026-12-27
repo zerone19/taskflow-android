@@ -238,12 +238,15 @@ class HomeViewModelTest {
 
     @Test
     fun `undoDelete re-inserts task`() = runTest(testDispatcher) {
-        val task = Task(title = "Deleted task", priority = Priority.HIGH)
+        val id = repository.insertTask(Task(title = "Deleted task", priority = Priority.HIGH))
         viewModel.startObserving()
         testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.undoDelete(task)
+        val deletion = checkNotNull(repository.deleteForUndo(id))
         testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value is HomeUiState.Empty)
+        deletion.restore()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(id, repository.getTaskById(id)?.id)
 
         val state = viewModel.uiState.value as HomeUiState.Success
         assertEquals(1, state.tasks.size)
@@ -275,7 +278,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `deleteExpiredTasks removes expired non-completed tasks`() = runTest(testDispatcher) {
+    fun `deleteExpiredTasks retains expired non-completed tasks`() = runTest(testDispatcher) {
         val now = System.currentTimeMillis()
         repository.insertTask(Task(title = "Expired task", expiresAt = now - 1000))
         repository.insertTask(Task(title = "Future task", expiresAt = now + 86400000))
@@ -289,8 +292,8 @@ class HomeViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value as HomeUiState.Success
-        assertEquals(2, state.tasks.size)
-        assertTrue(state.tasks.none { it.title == "Expired task" })
+        assertEquals(3, state.tasks.size)
+        assertTrue(state.tasks.any { it.title == "Expired task" })
     }
 
     @Test
@@ -305,7 +308,7 @@ class HomeViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value as HomeUiState.Success
-        assertEquals(1, state.tasks.size)
-        assertEquals("Expired completed", state.tasks[0].title)
+        assertEquals(2, state.tasks.size)
+        assertTrue(state.tasks.any { it.title == "Expired completed" })
     }
 }

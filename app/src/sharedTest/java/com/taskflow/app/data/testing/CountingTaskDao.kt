@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class CountingTaskDao(
     private val delegate: FakeTaskDao = FakeTaskDao()
-) : TaskDao {
+) : TaskDao by delegate {
 
     private val _subscriptions = MutableStateFlow(0)
 
@@ -25,15 +25,5 @@ class CountingTaskDao(
         return delegate.getAllTasks()
     }
 
-    override fun searchTasks(query: String): Flow<List<TaskEntity>> = delegate.searchTasks(query)
 
-    override suspend fun deleteExpiredTasks(now: Long) = delegate.deleteExpiredTasks(now)
-
-    override suspend fun getTaskById(id: Long): TaskEntity? = delegate.getTaskById(id)
-
-    override suspend fun insertTask(task: TaskEntity): Long = delegate.insertTask(task)
-
-    override suspend fun updateTask(task: TaskEntity) = delegate.updateTask(task)
-
-    override suspend fun deleteTask(task: TaskEntity) = delegate.deleteTask(task)
 }
