@@ -14,9 +14,9 @@
 - **Repo GitHub**: https://github.com/zerone19/taskflow-android (PUBLIC, terpush & terverifikasi)
 - **Release v1.0.0**: ✅ LIVE — APK (unsigned) + AAB ter-upload sebagai release asset (lihat bagian Release di bawah)
 - **Release v1.0.1**: ✅ LIVE — APK + AAB (logo update)
-- **Status rilis terkini** — [TaskFlow v1.0.3](https://github.com/zerone19/taskflow-android/releases/tag/v1.0.3), versionCode 3. Build dan penandatanganan melalui GitHub Actions.
+- **Status rilis terkini** — [TaskFlow v1.0.3](https://github.com/zerone19/taskflow-android/releases/tag/v1.0.3), versionCode 3. APK dan AAB bertanda tangan sudah tersedia untuk publik.
 - **Fitur sebelum migrasi**: task CRUD + filter/sort/search, subtask, expiry auto-delete, bottom nav 5 tab (TASK / DATE / ACTIVITY / AI CHAT / SETTING), reminder notifikasi dengan deep link, Gemini chat dengan API key terenkripsi (Android Keystore), DATE kalender bulanan + daftar event sebulan.
-- **Perbaikan terbaru** — [Catatan versi 1.0.2](docs/CHANGELOG_1.0.2.md).
+- **Perbaikan terbaru** — [Catatan versi 1.0.3](releases/RELEASE_NOTES_v1.0.3.md).
 - **Prinsip**: Understand → Inspect → Plan → Implement → Build → Test → Verify → Report
 - **Laporan akhir**: `docs/TEST_11_FINAL_REPORT.md`
 - **TEST 10**: `docs/TEST_10_DESTRUCTIVE_DISCIPLINE.md`
@@ -1657,6 +1657,16 @@ Lint debug berhasil dengan 0 error dan 48 peringatan, sama dengan jumlah sebelum
 
 - [Pengaturan → Izin & pengingat](docs/pengingat/README.md) menampilkan izin, kanal, alarm presisi, aktivitas latar belakang, optimasi baterai, tes notifikasi dan sinkronisasi. Permintaan izin pertama mengikuti tindakan pengguna. Penolakan tidak menghalangi penyimpanan.
 - AlarmManager dipakai jika akses tersedia. WorkManager tetap menjadi cadangan. Pemeriksaan status Room, waktu, izin dan kanal dipakai bersama sebelum mencatat pengiriman. Pemulihan dipicu saat boot selesai, aplikasi diperbarui atau akses alarm diberikan.
-- Build akhir memakai `./gradlew --offline --max-workers=2 -PunsignedRelease=true assembleDebug assembleDebugAndroidTest testDebugUnitTest assembleRelease bundleRelease lintDebug`. Sebanyak 82 tes unit lulus. Lint 0 error, 42 peringatan versi dependensi dan 3 versi plugin. Tanda tangan debug serta integritas arsip APK dan AAB diperiksa. Keystore yang dikonfigurasi tidak ditemukan. Artefak rilis belum ditandatangani atau dipublikasikan.
+- Build akhir memakai `./gradlew --offline --max-workers=2 -PunsignedRelease=true assembleDebug assembleDebugAndroidTest testDebugUnitTest assembleRelease bundleRelease lintDebug`. Sebanyak 82 tes unit lulus. Lint 0 error, 42 peringatan versi dependensi dan 3 versi plugin. Tanda tangan debug serta integritas arsip APK dan AAB diperiksa. Build lokal menghasilkan APK dan AAB tanpa tanda tangan karena keystore rilis tidak ditemukan di mesin lokal.
 - Pada emulator sementara API 37, 11 tes regresi perencana, daftar, navigasi dan Activity lulus sebelum perapian akhir. Dua tes layar awal gagal membaca hasil sinkronisasi. Hasil kini muncul di dekat tombol. Enam skenario pengingat pada build akhir lulus, termasuk pengiriman standar, kanal diblokir, tes layar di tiga kondisi dan pemulihan alarm tanpa cadangan. Satu peluncuran instrumentasi dihentikan Android saat startup dan lulus ketika diulang setelah emulator stabil.
 - Pemulihan diuji dengan menjalankan worker langsung. Reboot nyata, pembaruan dari rilis bertanda tangan, pembatasan daya produsen dan ketepatan pada perangkat fisik belum diuji. Tidak ada perubahan izin pada emulator utama pengguna.
+
+## Publikasi TaskFlow v1.0.3 dan pembaruan GitHub · 27 Desember 2026
+
+- Commit [7574ea9](https://github.com/zerone19/taskflow-android/commit/7574ea956a00d30ea2a9a12e950db72990fa3522) masuk ke `main` dengan tag `v1.0.3`. Tag `v1.0.2` sudah digunakan. APK pada rilis tersebut melaporkan versi 1.0.1 dengan kode versi 2.
+- [GitHub Actions](https://github.com/zerone19/taskflow-android/actions/runs/52046596480) berhasil menjalankan tes unit dan lint, menandatangani APK dan AAB, memeriksa versi dan sertifikat APK, lalu menerbitkan kedua berkas beserta `SHA256SUMS.txt` di [GitHub Releases](https://github.com/zerone19/taskflow-android/releases/tag/v1.0.3).
+- [APK publik](https://github.com/zerone19/taskflow-android/releases/download/v1.0.3/TaskFlow-v1.0.3.apk) berhasil diunduh tanpa login. Checksum SHA-256 cocok, tanda tangan valid, dan sertifikat sama dengan APK rilis sebelumnya. Paket `com.taskflow.app` melaporkan versi 1.0.3 dengan kode versi 3.
+- [README](README.md) kini menampilkan logo baru, tombol unduh, fitur utama, panduan instalasi, dan enam tangkapan layar. Gambar Hari Ini, Kalender, Tugas, mode gelap, Activity, dan Pengaturan di GitHub cocok dengan berkas lokal.
+- Deskripsi **About** di [repositori publik](https://github.com/zerone19/taskflow-android) sudah diperbarui dan diverifikasi. Deskripsi menonjolkan pengelolaan jadwal kuliah, tugas, dan tenggat kerja dengan kalender, tag, dan pengingat tanpa akun atau koneksi internet.
+
+Pengujian berikutnya mencakup pemasangan APK di atas versi sebelumnya untuk memeriksa data lokal, pemulihan pengingat setelah perangkat dimulai ulang, serta ketepatan notifikasi saat penghemat baterai aktif di perangkat fisik.
