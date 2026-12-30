@@ -1,10 +1,10 @@
-# Tampilan TaskFlow · 27 Desember 2026
+# Tampilan TaskFlow v1.1.0 · 30 Desember 2026
 
 Tangkapan layar dari Compose pada emulator API 37. Data contoh berasal dari `PlannerDesignTest` dan hanya hidup di repositori uji. Untuk mengambil ulang gambar, jalankan kelas tersebut dengan argumen instrumentasi `-e capturePlanner true`. Gambar disimpan di direktori cache aplikasi debug.
 
-| Hari Ini | Kalender | Tugas | Activity |
-|---|---|---|---|
-| ![Hari Ini](today.png) | ![Kalender](calendar.png) | ![Tugas](tasks.png) | ![Activity](activity.png) |
+| Hari Ini | Kalender | Plan | Tugas | Activity |
+|---|---|---|---|---|
+| ![Hari Ini](today.png) | ![Kalender](calendar.png) | ![Plan](plan.png) | ![Tugas](tasks.png) | ![Activity](activity.png) |
 
 | Tema gelap | Formulir | Detail | Pengaturan |
 |---|---|---|---|

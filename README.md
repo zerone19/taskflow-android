@@ -19,11 +19,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/redesign/today.png" width="30%" alt="Hari Ini dengan ringkasan agenda dan pintasan tanggal">
+  <img src="docs/redesign/today.png" width="23%" alt="Hari Ini v1.1.0 dengan 5 tab navigasi, ringkasan agenda, dan pintasan tanggal">
   &nbsp;
-  <img src="docs/redesign/calendar.png" width="30%" alt="Kalender bulanan dan agenda tanggal terpilih">
+  <img src="docs/redesign/calendar.png" width="23%" alt="Kalender bulanan dan agenda tanggal terpilih">
   &nbsp;
-  <img src="docs/redesign/tasks.png" width="30%" alt="Daftar tugas dengan pencarian dan filter tag">
+  <img src="docs/redesign/plan.png" width="23%" alt="Tab Plan dengan Plan Personal, Room Plan Kolaborasi, gabung via ID, dan impor .taskflow">
+  &nbsp;
+  <img src="docs/redesign/tasks.png" width="23%" alt="Daftar tugas dengan pencarian serta filter Plan, prioritas, status, dan tag">
 </p>
 
 ## Satu tugas, dua waktu
@@ -41,11 +43,11 @@ Laporan harus dikumpulkan Jumat pukul 17.00, tapi kamu ingin mengerjakannya Kami
 ## Sesuaikan dengan rutinitasmu
 
 <p align="center">
-  <img src="docs/redesign/night.png" width="30%" alt="Agenda TaskFlow dalam tema Dark">
+  <img src="docs/redesign/night.png" width="30%" alt="Agenda TaskFlow v1.1.0 dalam tema Dark">
   &nbsp;
-  <img src="docs/redesign/activity.png" width="30%" alt="Statistik dan grafik penyelesaian jadwal di Activity">
+  <img src="docs/redesign/activity.png" width="30%" alt="Statistik Coming Up, Completed, Cancelled, dan perkembangan per Plan di Activity">
   &nbsp;
-  <img src="docs/redesign/settings.png" width="30%" alt="Pengaturan tema, izin pengingat, dan awal minggu">
+  <img src="docs/redesign/settings.png" width="30%" alt="Pengaturan pembaruan online, akun lokal 8 digit, izin pengingat, dan tema aplikasi">
 </p>
 
 - **Mode alert pengingat.** Atur waktu pengingat (saat mulai, −10/−30 menit, atau khusus) lalu pilih **Mode notifikasi biasa** atau **Mode alarm keras** (saluran alarm khusus, getar kuat, berbunyi berulang hingga dimatikan, dan tombol aksi **Matikan alarm**) langsung di menu **Tambah** untuk **Tugas** maupun **Kegiatan**.
@@ -56,7 +58,7 @@ Laporan harus dikumpulkan Jumat pukul 17.00, tapi kamu ingin mengerjakannya Kami
 - **Notifikasi pembaruan online.** Periksa versi terbaru langsung dari **Pengaturan** dengan indikator titik pada ikon roda gigi saat online (tidak mengirim permintaan jaringan saat offline).
 - **Urungkan penghapusan.** Pulihkan tugas beserta subtugasnya dari pesan yang muncul setelah menghapus.
 
-[Lihat galeri tema](docs/themes/README.md) · [Panduan pengingat](docs/pengingat/README.md) · [Catatan rilis v1.1.0](releases/RELEASE_NOTES_v1.1.0.md)
+[Galeri tangkapan layar v1.1.0](docs/redesign/README.md) · [Lihat galeri tema](docs/themes/README.md) · [Panduan pengingat](docs/pengingat/README.md) · [Catatan rilis v1.1.0](releases/RELEASE_NOTES_v1.1.0.md)
 
 ## Mulai menggunakan TaskFlow
 
@@ -75,6 +77,6 @@ TaskFlow dibangun dengan Kotlin, Jetpack Compose, Material 3, Room (v11), DataSt
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-APK pengembangan tersedia di `app/build/outputs/apk/debug/app-debug.apk`. Lihat [panduan pengujian](docs/TESTING.md), [model data](docs/DATA_MODEL.md), dan [alur aplikasi](docs/USER_FLOW.md).
+APK pengembangan tersedia di `app/build/outputs/apk/debug/app-debug.apk`. Backend sinkronisasi **Room Plan** opsional (Cloudflare Workers + D1) berada di direktori `cloudflare-worker/`. Lihat [panduan pengujian](docs/TESTING.md), [model data](docs/DATA_MODEL.md), [sistem desain](docs/DESIGN_SYSTEM.md), dan [alur aplikasi](docs/USER_FLOW.md).
 
 [Laporkan masalah atau usulkan fitur di GitHub](https://github.com/zerone19/taskflow-android/issues)
