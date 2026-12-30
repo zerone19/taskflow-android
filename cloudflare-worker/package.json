@@ -1,0 +1,12 @@
+{
+  "name": "taskflow-room-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cloudflare Workers + D1 backend for TaskFlow Collaboration Room Plan",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 execute taskflow-rooms --local --file=./schema.sql",
+    "db:migrate:remote": "wrangler d1 execute taskflow-rooms --remote --file=./schema.sql"
+  }
+}

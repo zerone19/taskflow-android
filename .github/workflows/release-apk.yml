@@ -39,10 +39,14 @@ jobs:
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          CLOUDFLARE_ROOM_API_URL: ${{ secrets.CLOUDFLARE_ROOM_API_URL }}
         run: |
           set -eu
           umask 077
-          trap 'rm -f "$RUNNER_TEMP/release.jks" keystore.properties' EXIT
+          trap 'rm -f "$RUNNER_TEMP/release.jks" keystore.properties local.properties' EXIT
+          if [ -n "${CLOUDFLARE_ROOM_API_URL:-}" ]; then
+            printf 'cloudflare.room.url=%s\n' "$CLOUDFLARE_ROOM_API_URL" > local.properties
+          fi
           printf '%s' "${KEYSTORE:?Missing signing keystore}" | base64 -d > "$RUNNER_TEMP/release.jks"
           {
             echo "storeFile=$RUNNER_TEMP/release.jks"
