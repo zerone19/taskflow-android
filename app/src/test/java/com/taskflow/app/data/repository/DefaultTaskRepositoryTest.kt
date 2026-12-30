@@ -1,5 +1,7 @@
 package com.taskflow.app.data.repository
 
+import com.taskflow.app.data.local.TaskEntity
+import com.taskflow.app.data.local.toDomain
 import com.taskflow.app.data.local.testing.FakeTaskDao
 import com.taskflow.app.data.model.Priority
 import com.taskflow.app.data.model.Task
@@ -67,5 +69,11 @@ class DefaultTaskRepositoryTest {
         val task = repository.getTaskById(id)!!
         repository.deleteTask(task)
         assertNull(repository.getTaskById(id))
+    }
+
+    @Test
+    fun `toDomain trims whitespace and drops empty tags`() {
+        val domain = TaskEntity(title = "Tagged", tags = " Kerjaan, Rapat , ,Belajar ").toDomain()
+        assertEquals(listOf("Kerjaan", "Rapat", "Belajar"), domain.tags)
     }
 }

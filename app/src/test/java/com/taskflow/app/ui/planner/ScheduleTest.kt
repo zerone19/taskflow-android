@@ -62,4 +62,12 @@ class ScheduleTest {
         assertFalse(task.late(next.instant()))
         assertTrue(agenda(listOf(task), next, next.instant(), true).empty)
     }
+
+    @Test fun agendaPreventsDuplicateBucketsAndIncompleteSessions() {
+        val both = first.copy(id = 10, planDay = date)
+        val brokenSession = Task(id = 11, title = "Rusak", startAt = date.instant("11:00"), endAt = null)
+        val result = agenda(listOf(both, brokenSession), date, date.instant("08:00"), true)
+        assertTrue(result.daily.isEmpty())
+        assertEquals(listOf(both), result.sessions)
+    }
 }

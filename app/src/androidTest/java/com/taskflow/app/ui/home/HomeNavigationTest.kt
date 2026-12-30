@@ -1,6 +1,10 @@
 package com.taskflow.app.ui.home
 
+import android.os.SystemClock
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,13 +22,33 @@ import com.taskflow.app.ui.navigation.TaskFlowNavHost
 import org.junit.Rule
 import org.junit.Test
 
+internal fun ComposeTestRule.openSearchResult(query: String, id: Long, title: String) {
+    val list = onNode(hasScrollToIndexAction())
+    onNode(hasSetTextAction()).performClick().performTextInput(query)
+    // IME animations run outside the Compose test clock. Wait for the viewport
+    // to settle before scrolling, including on devices with a hardware keyboard.
+    var bounds = list.fetchSemanticsNode().boundsInRoot
+    var since = SystemClock.uptimeMillis()
+    waitUntil(5_000) {
+        val current = list.fetchSemanticsNode().boundsInRoot
+        if (current != bounds) {
+            bounds = current
+            since = SystemClock.uptimeMillis()
+        }
+        SystemClock.uptimeMillis() - since >= 300
+    }
+    list.performScrollToKey(id)
+    onNodeWithText(title).assertIsDisplayed().performClick()
+    onNodeWithText("Detail").assertIsDisplayed()
+}
+
 class HomeNavigationTest {
     @get:Rule val ui = createComposeRule()
 
     @Test
     fun searchSurvivesOpeningAndClosingDetail() {
         val dao = FakeTaskDao()
-        dao.insertTaskSync(Task(title = "Apple pie"))
+        val appleId = dao.insertTaskSync(Task(title = "Apple pie"))
         dao.insertTaskSync(Task(title = "Coffee"))
         val tasks = DefaultTaskRepository(dao)
         val subtasks = DefaultSubtaskRepository(FakeSubtaskDao())
@@ -32,10 +56,7 @@ class HomeNavigationTest {
             TaskFlowThemeForTest { TaskFlowNavHost(tasks, subtasks) }
         }
         ui.onNodeWithText("Tugas").performClick()
-        ui.onNode(hasSetTextAction()).performTextInput("Apple")
-        ui.onNodeWithText("Apple pie").performScrollTo().assertIsDisplayed()
-            .performClick()
-        ui.onNodeWithText("Detail").assertIsDisplayed()
+        ui.openSearchResult("Apple", appleId, "Apple pie")
         ui.onNodeWithContentDescription("Kembali").performClick()
         ui.onNodeWithText("Apple").assertIsDisplayed()
         ui.onNodeWithText("Apple pie").performScrollTo().assertIsDisplayed()

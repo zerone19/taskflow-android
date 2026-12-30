@@ -98,4 +98,16 @@ class FakeTaskDao : TaskDao {
         children.clear()
         nextId = 1L
     }
+
+    fun detachPlan(planId: Long) {
+        tasks.value = tasks.value.map {
+            if (it.planId == planId) it.copy(planId = null, sectionId = null, assignee = null) else it
+        }
+    }
+
+    fun detachSection(sectionId: Long) {
+        tasks.value = tasks.value.map {
+            if (it.sectionId == sectionId) it.copy(sectionId = null) else it
+        }
+    }
 }

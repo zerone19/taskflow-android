@@ -14,6 +14,7 @@ import com.taskflow.app.data.repository.DefaultTaskRepository
 import com.taskflow.app.data.repository.TaskRepository
 import com.taskflow.app.ui.navigation.TaskFlowNavHost
 import com.taskflow.app.ui.planner.day
+import com.taskflow.app.ui.planner.format
 import com.taskflow.app.ui.planner.instant
 import com.taskflow.app.ui.theme.TaskFlowTheme
 import kotlinx.coroutines.runBlocking
@@ -33,6 +34,58 @@ class PlannerFlowTest {
 
     private fun tap(text: String) = ui.onNodeWithText(text).performClick()
     private fun add() = ui.onNodeWithContentDescription("Tambah").performClick()
+
+    private fun capture(name: String) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 &&
+            InstrumentationRegistry.getArguments().getString("capturePickers") == "true") {
+            val dir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+            val bitmap = ui.onNode(isDialog()).captureToImage().asAndroidBitmap()
+            File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun changePlanDateAndCancelDeadline() {
+        launch()
+        add()
+        val today = System.currentTimeMillis().day()
+        val date = today.instant().format("EEEE, d MMM yyyy")
+        ui.onNodeWithText(date).performScrollTo().performClick()
+        ui.onNodeWithText("Tanggal rencana").assertIsDisplayed()
+        capture("date-picker.png")
+        val number = if (today.endsWith("15")) "16" else "15"
+        val target = (today.dropLast(2) + number).instant()
+        ui.onNode(hasText(target.format("d MMMM yyyy"), substring = true) and hasClickAction()).performClick()
+        tap("Terapkan")
+        val changed = target.format("EEEE, d MMM yyyy")
+        ui.onNodeWithText(changed).assertIsDisplayed()
+        ui.onNodeWithText("Tambah tenggat").performScrollTo().performClick()
+        ui.onNodeWithText("Tanggal tenggat").assertIsDisplayed()
+        ui.onNode(hasText("Batal") and hasAnyAncestor(isDialog())).performClick()
+        ui.onNodeWithText("Tambah tenggat").assertIsDisplayed()
+    }
+
+    @Test fun switchTimeInputAndApplyOnlyOnConfirmation() {
+        launch()
+        add()
+        ui.onNodeWithText("Atur jam").performScrollTo().performClick()
+        tap("Mulai 09:00")
+        ui.onNodeWithText("Jam mulai").assertIsDisplayed()
+        capture("clock.png")
+        ui.onNodeWithContentDescription("Ketik waktu").performClick()
+        val fields = ui.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        fields[0].performTextReplacement("08")
+        fields[1].performTextReplacement("35")
+        capture("clock-input.png")
+        ui.onNodeWithContentDescription("Pilih lewat jam").performClick()
+        ui.onNodeWithText("Terapkan").performScrollTo().performClick()
+        ui.onNodeWithText("Mulai 08:35").assertIsDisplayed()
+        tap("Akhir 10:00")
+        ui.onNodeWithText("Jam akhir").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Ketik waktu").performClick()
+        fields[1].performTextReplacement("45")
+        ui.onNode(hasText("Batal") and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+        ui.onNodeWithText("Akhir 10:00").assertIsDisplayed()
+    }
 
     @Test fun combineCategoriesAndFilterTasks() {
         dao.insertTaskSync(Task(title = "Baca buku", tags = listOf("Belajar")))
@@ -93,8 +146,7 @@ class PlannerFlowTest {
         val id = dao.insertTaskSync(Task(title = "Laporan", dueDay = "2027-05-04"))
         launch()
         tap("Tugas")
-        ui.onNode(hasSetTextAction()).performTextInput("Lap")
-        ui.onNodeWithText("Laporan").performScrollTo().performClick()
+        ui.openSearchResult("Lap", id, "Laporan")
         ui.onNodeWithText("Hapus").performScrollTo().performClick()
         ui.waitUntil(5000) { ui.onAllNodesWithText("Ya, hapus").fetchSemanticsNodes().isNotEmpty() }
         assertNotNull(runBlocking { tasks.getTaskById(id) })

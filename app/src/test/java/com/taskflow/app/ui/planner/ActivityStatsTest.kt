@@ -41,6 +41,16 @@ class ActivityStatsTest {
         assertEquals(0, ActivityStats(emptyList(), null).completed)
     }
 
+    @Test fun comingUpShowsNearestDatesFirstThenOverdue() {
+        val stats = ActivityStats(sample + listOf(
+            Task(6, "Lewat", planDay = "2026-12-20"),
+            Task(7, "Besok", startAt = "2026-12-28".instant("09:00"), isEvent = true),
+            Task(8, "Tanpa tanggal")
+        ), null)
+        assertEquals(listOf("Tugas", "Besok", "Tenggat", "Lewat"),
+            stats.visibleEntries(ScheduleStatus.UPCOMING, day).map { it.task.title })
+    }
+
     @Test fun cancellationIsExplicitAndFreesAgendaAndConflict() {
         val past = sample.first().copy(completed = false, expiresAt = 1)
         assertEquals(ScheduleStatus.UPCOMING, past.scheduleStatus())

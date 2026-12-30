@@ -8,6 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TaskDatabaseMigrationTest {
+    @Test fun upgradeV9() = verifyUpgrade(9, true)
+    @Test fun upgradeV8() = verifyUpgrade(8, true)
     @Test fun upgradeV7() = verifyUpgrade(7, true)
     @Test fun upgradeV6() = verifyUpgrade(6, true)
     @Test fun upgradeV4() = verifyUpgrade(4, false)
@@ -39,7 +41,7 @@ class TaskDatabaseMigrationTest {
                 if (version == 6) db.execSQL("UPDATE tasks SET expiresAt=1, tags='lama'")
                 if (interrupt) db.execSQL("""CREATE TRIGGER reject_update BEFORE UPDATE ON tasks
                     BEGIN SELECT RAISE(ABORT, 'simulated failure'); END""")
-                if (version == 7) {
+                if (version >= 7) {
                     db.execSQL("ALTER TABLE tasks ADD COLUMN isEvent INTEGER NOT NULL DEFAULT 0")
                     db.execSQL("ALTER TABLE tasks ADD COLUMN planDay TEXT")
                     db.execSQL("ALTER TABLE tasks ADD COLUMN startAt INTEGER")
@@ -48,6 +50,44 @@ class TaskDatabaseMigrationTest {
                     db.execSQL("ALTER TABLE tasks ADD COLUMN reminderAt INTEGER")
                     db.execSQL("UPDATE tasks SET reminderAt=3, planDay='2026-12-27', dueDay=?",
                         arrayOf(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(3))))
+                }
+                if (version >= 8) {
+                    db.execSQL("ALTER TABLE tasks ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0")
+                }
+                if (version == 9) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS plans (" +
+                            "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "name TEXT NOT NULL, " +
+                            "description TEXT NOT NULL, " +
+                            "kind TEXT NOT NULL, " +
+                            "icon TEXT NOT NULL, " +
+                            "colorHex INTEGER NOT NULL, " +
+                            "startDay TEXT, " +
+                            "targetDay TEXT, " +
+                            "notes TEXT NOT NULL, " +
+                            "status TEXT NOT NULL, " +
+                            "members TEXT NOT NULL, " +
+                            "createdAt INTEGER NOT NULL, " +
+                            "updatedAt INTEGER NOT NULL)"
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS plan_sections (" +
+                            "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "planId INTEGER NOT NULL, " +
+                            "name TEXT NOT NULL, " +
+                            "position INTEGER NOT NULL, " +
+                            "FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE)"
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_plan_sections_planId ON plan_sections(planId)")
+                    db.execSQL("ALTER TABLE tasks ADD COLUMN planId INTEGER")
+                    db.execSQL("ALTER TABLE tasks ADD COLUMN sectionId INTEGER")
+                    db.execSQL("ALTER TABLE tasks ADD COLUMN assignee TEXT")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_planId ON tasks(planId)")
+                    db.execSQL(
+                        "INSERT INTO plans (id, name, description, kind, icon, colorHex, notes, status, members, createdAt, updatedAt) " +
+                            "VALUES (5, 'Plan Lama V9', '', 'COLLABORATION', 'flag', 0, '', 'ACTIVE', 'Kina', 1, 2)"
+                    )
                 }
                 db.version = version
             }
@@ -80,10 +120,43 @@ class TaskDatabaseMigrationTest {
                     assertEquals(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                         .format(java.util.Date(3)), task.dueDay)
                     assertEquals(null, task.startAt)
-                    assertEquals(if (version == 7) "2026-12-27" else null, task.planDay)
+                    assertEquals(if (version >= 7) "2026-12-27" else null, task.planDay)
                     assertEquals(false, task.cancelled)
-                    database.taskDao().updateTask(task.copy(cancelled = true))
-                    assertEquals(true, database.taskDao().getTaskById(7)?.toDomain()?.cancelled)
+                    assertEquals(null, task.planId)
+                    assertEquals(null, task.sectionId)
+                    assertEquals(null, task.assignee)
+                    val planId = database.planDao().insertPlan(
+                        PlanEntity(name = "Rencana Migrasi", roomCode = "12345678", ownerAccountId = "87654321")
+                    )
+                    val sectionId = database.planDao().insertSection(PlanSectionEntity(planId = planId, name = "Tahap 1"))
+                    database.roomMessageDao().insertMessage(
+                        RoomMessageEntity(
+                            planId = planId,
+                            senderAccountId = "87654321",
+                            senderName = "Arkline",
+                            body = "Selamat datang"
+                        )
+                    )
+                    assertEquals(1, database.roomMessageDao().getMessagesForPlanSync(planId).size)
+                    assertEquals("12345678", database.planDao().getPlanByRoomCode("12345678")?.roomCode)
+                    if (version == 9) {
+                        val existingV9 = database.planDao().getPlanById(5)!!
+                        assertEquals("Plan Lama V9", existingV9.name)
+                        assertEquals(null, existingV9.roomCode)
+                        assertEquals(null, existingV9.ownerAccountId)
+                    }
+                    database.taskDao().updateTask(task.copy(cancelled = true, planId = planId, sectionId = sectionId, assignee = "Kina"))
+                    val linked = database.taskDao().getTaskById(7)!!.toDomain()
+                    assertEquals(true, linked.cancelled)
+                    assertEquals(planId, linked.planId)
+                    assertEquals(sectionId, linked.sectionId)
+                    assertEquals("Kina", linked.assignee)
+                    database.planDao().deletePlanDetachingTasks(planId)
+                    assertEquals(0, database.roomMessageDao().getMessagesForPlanSync(planId).size)
+                    val detached = database.taskDao().getTaskById(7)!!.toDomain()
+                    assertEquals(null, detached.planId)
+                    assertEquals(null, detached.sectionId)
+                    assertEquals(null, detached.assignee)
                     assertEquals(false, task.isEvent)
                     if (version == 6) {
                         assertEquals(1L, task.expiresAt)
