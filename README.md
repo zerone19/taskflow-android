@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zerone19/taskflow-android/releases/download/v1.0.3/TaskFlow-v1.0.3.apk"><img src="https://img.shields.io/badge/Unduh_APK-v1.0.3-6735E8?style=for-the-badge&logo=android&logoColor=C1FF43" alt="Unduh APK TaskFlow v1.0.3"></a>
+  <a href="https://github.com/zerone19/taskflow-android/releases/download/v1.1.0/TaskFlow-v1.1.0.apk"><img src="https://img.shields.io/badge/Unduh_APK-v1.1.0-6735E8?style=for-the-badge&logo=android&logoColor=C1FF43" alt="Unduh APK TaskFlow v1.1.0"></a>
   <a href="https://github.com/zerone19/taskflow-android/releases"><img src="https://img.shields.io/badge/Android-7.0%2B-241545?style=for-the-badge" alt="Android 7.0 atau lebih baru"></a>
 </p>
 
 <p align="center">
-  Tanpa akun &nbsp;·&nbsp; Bisa dipakai offline &nbsp;·&nbsp; Data tersimpan di perangkat
+  Offline-first tanpa login wajib &nbsp;·&nbsp; Plan Personal &amp; Kolaborasi &nbsp;·&nbsp; Akun lokal ber-ID 8 digit
 </p>
 
 <p align="center">
@@ -33,9 +33,10 @@ Laporan harus dikumpulkan Jumat pukul 17.00, tapi kamu ingin mengerjakannya Kami
 | Buka | Yang bisa kamu lakukan |
 | --- | --- |
 | **Hari Ini** | Lihat tugas terlambat, agenda sepanjang hari, sesi berjam, dan waktu luang di antara kegiatan. |
-| **Kalender** | Pilih tanggal untuk melihat agenda, tambah kegiatan, dan periksa peringatan jika waktunya bentrok. |
-| **Tugas** | Pecah tugas menjadi subtugas. Cari berdasarkan judul, catatan, atau tag. Saring menurut status dan prioritas. |
-| **Activity** | Tinjau jadwal aktif, selesai, dan dibatalkan per hari, minggu, atau bulan. Ketuk legenda grafik untuk melihat rinciannya. |
+| **Kalender** | Pilih tanggal dengan kalender Material 3, tambah kegiatan, dan periksa peringatan jika waktunya bentrok. |
+| **Plan** | Kelompokkan tugas dan kegiatan ke dalam **Plan Personal** atau **Kolaborasi** beserta bagian (*Section*) yang dapat dilipat, pantau progres otomatis, bagikan/impor `.taskflow`, dan gunakan **Room Plan** via Invite ID 8 digit. |
+| **Tugas** | Pecah tugas menjadi subtugas. Cari berdasarkan judul, catatan, atau tag. Saring menurut **Plan**, tag, status, dan prioritas. |
+| **Activity** | Tinjau jadwal aktif (`Coming Up` lintas tanggal), selesai, dan dibatalkan (**Cancelled** otomatis saat melewati tenggat atau waktu selesai/akhir hari) per hari, minggu, bulan, serta perkembangan per Plan. |
 
 ## Sesuaikan dengan rutinitasmu
 
@@ -47,29 +48,33 @@ Laporan harus dikumpulkan Jumat pukul 17.00, tapi kamu ingin mengerjakannya Kami
   <img src="docs/redesign/settings.png" width="30%" alt="Pengaturan tema, izin pengingat, dan awal minggu">
 </p>
 
+- **Mode alert pengingat.** Atur waktu pengingat (saat mulai, −10/−30 menit, atau khusus) lalu pilih **Mode notifikasi biasa** atau **Mode alarm keras** (saluran alarm khusus, getar kuat, berbunyi berulang hingga dimatikan, dan tombol aksi **Matikan alarm**) langsung di menu **Tambah** untuk **Tugas** maupun **Kegiatan**.
+- **`Cancelled` otomatis.** Item aktif yang belum selesai akan otomatis berstatus **Cancelled** jika melewati batas tenggat (atau waktu selesai/akhir hari bila tanpa tenggat). Pindahkan jadwal atau tenggat ke waktu mendatang lewat menu edit untuk mengaktifkannya kembali.
+- **Pemilih tanggal & jam Material 3.** Kalender bahasa Indonesia dan dialog jam 24 jam yang mengikuti tema aplikasi.
 - **20 tag siap pilih.** Gabungkan Mata Kuliah, Kerjaan, Event, atau [tag lainnya](docs/FEATURE_SPECIFICATION.md#tag-kategori). Kamu juga bisa membuat tag sendiri.
-- **Pengingat sesuai kebutuhan.** Pilih saat mulai, 10 atau 30 menit sebelumnya, atau waktu khusus. Ketuk notifikasi untuk langsung membuka detail.
-- **Enam tema.** Ikuti tampilan sistem atau pilih Light, Dark, Catppuccin, NightTokyo, Dracula, dan Monochrome. Kamu juga bisa memulai minggu pada Senin atau Minggu.
+- **Enam tema.** Ikuti tampilan sistem atau pilih Light, Dark, Catppuccin, NightTokyo, Dracula, dan Monochrome. Awal minggu dapat diatur Senin atau Minggu.
+- **Notifikasi pembaruan online.** Periksa versi terbaru langsung dari **Pengaturan** dengan indikator titik pada ikon roda gigi saat online (tidak mengirim permintaan jaringan saat offline).
 - **Urungkan penghapusan.** Pulihkan tugas beserta subtugasnya dari pesan yang muncul setelah menghapus.
 
-[Lihat galeri tema](docs/themes/README.md) · [Panduan pengingat](docs/pengingat/README.md) · [Catatan rilis](https://github.com/zerone19/taskflow-android/releases)
+[Lihat galeri tema](docs/themes/README.md) · [Panduan pengingat](docs/pengingat/README.md) · [Catatan rilis v1.1.0](releases/RELEASE_NOTES_v1.1.0.md)
 
 ## Mulai menggunakan TaskFlow
 
-1. [Unduh TaskFlow v1.0.3 untuk Android](https://github.com/zerone19/taskflow-android/releases/download/v1.0.3/TaskFlow-v1.0.3.apk) dan buka berkas APK di perangkat Android 7.0 atau lebih baru.
-2. Buka **Hari Ini** dan ketuk **+** untuk membuat tugas atau kegiatan. Untuk mencatat tugas tanpa menentukan tanggal, mulai dari tab **Tugas**.
+1. [Unduh TaskFlow v1.1.0 untuk Android](https://github.com/zerone19/taskflow-android/releases/download/v1.1.0/TaskFlow-v1.1.0.apk) dan buka berkas APK di perangkat Android 7.0 atau lebih baru.
+2. Buka **Hari Ini** dan ketuk **+** untuk membuat tugas atau kegiatan. Untuk mengelola tujuan beserta bagiannya, buka tab **Plan**.
 3. Jika ingin menerima pengingat, buka **Pengaturan → Izin & pengingat**. Aktifkan notifikasi, lalu ketuk **Tes notifikasi**. Alarm presisi bersifat opsional.
+4. Untuk kolaborasi, salin **ID Akun 8 digit** di **Pengaturan → Akun lokal** atau gabung **Room Plan** memakai Invite ID 8 digit di tab **Plan**.
 
-TaskFlow menyimpan jadwal di perangkat tanpa sinkronisasi cloud. Jika memperbarui aplikasi, pasang APK di atas versi yang sudah ada. Menghapus aplikasi dapat menghapus data lokal.
+Jadwal pribadi dan **Plan Personal** tersimpan lokal di perangkat tanpa memerlukan koneksi internet. **Collaboration Room Plan** dan pemeriksaan pembaruan menggunakan koneksi HTTPS terenkripsi; token akun perangkat dienkripsi dengan Android Keystore (AES-256-GCM) dan dikecualikan dari backup/transfer otomatis. Jika memperbarui dari versi sebelumnya, pasang APK di atas versi yang sudah ada agar data lokal bermigrasi otomatis ke Room v11.
 
 ## Pengembangan
 
-TaskFlow dibangun dengan Kotlin, Jetpack Compose, Material 3, Room, WorkManager, dan AlarmManager. Siapkan JDK 21 dan Android SDK 36, lalu jalankan perintah berikut dari direktori proyek.
+TaskFlow dibangun dengan Kotlin, Jetpack Compose, Material 3, Room (v11), DataStore, WorkManager, dan AlarmManager. Siapkan JDK 21 dan Android SDK 36, lalu jalankan perintah berikut dari direktori proyek.
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-APK pengembangan tersedia di `app/build/outputs/apk/debug/app-debug.apk`. Lihat [panduan pengujian](docs/TESTING.md) dan [alur aplikasi](docs/USER_FLOW.md).
+APK pengembangan tersedia di `app/build/outputs/apk/debug/app-debug.apk`. Lihat [panduan pengujian](docs/TESTING.md), [model data](docs/DATA_MODEL.md), dan [alur aplikasi](docs/USER_FLOW.md).
 
 [Laporkan masalah atau usulkan fitur di GitHub](https://github.com/zerone19/taskflow-android/issues)
