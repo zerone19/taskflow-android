@@ -299,42 +299,49 @@ internal fun PlanListScreen(
                 },
                 label = { Text("Cari plan atau anggota") }
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Choices(listOf("Semua", "Personal", "Kolaborasi"), kindFilter) { kindFilter = it }
             Spacer(Modifier.height(4.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box {
-                    TextButton({ statusMenuOpen = true }) {
-                        Text(statusLabels[statusFilter])
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    }
-                    DropdownMenu(expanded = statusMenuOpen, onDismissRequest = { statusMenuOpen = false }) {
-                        statusLabels.forEachIndexed { idx, label ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = { statusFilter = idx; statusMenuOpen = false }
-                            )
-                        }
+            Box {
+                TextButton(
+                    onClick = { statusMenuOpen = true },
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                ) {
+                    Text(statusLabels[statusFilter])
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                }
+                DropdownMenu(expanded = statusMenuOpen, onDismissRequest = { statusMenuOpen = false }) {
+                    statusLabels.forEachIndexed { idx, label ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { statusFilter = idx; statusMenuOpen = false }
+                        )
                     }
                 }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { showJoinDialog = true },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
-                    OutlinedButton(onClick = { showJoinDialog = true }) {
-                        Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Gabung Room (ID)")
-                    }
-                    FilledTonalButton(onClick = { importPicker.launch(arrayOf("*/*")) }) {
-                        Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Impor .taskflow")
-                    }
+                    Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Gabung Room (ID)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                FilledTonalButton(
+                    onClick = { importPicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Impor .taskflow", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -345,7 +352,7 @@ internal fun PlanListScreen(
                     EmptyPlanner(
                         Icons.Default.Flag,
                         "Belum ada Plan",
-                        "Ketuk + untuk membuat Plan Personal atau Kolaborasi, atau impor berkas .taskflow."
+                        "Ketuk + untuk membuat Plan baru."
                     )
                 } else {
                     EmptyPlanner(

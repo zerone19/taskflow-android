@@ -227,7 +227,7 @@ export default {
           .bind(roomCode)
           .first();
         if (!room) {
-          throw new HttpError(404, "Room Plan tidak ditemukan di server Cloudflare.");
+          throw new HttpError(404, "Room Plan tidak ditemukan.");
         }
 
         const existingMember = await env.DB.prepare(

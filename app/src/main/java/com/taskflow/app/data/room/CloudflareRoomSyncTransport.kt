@@ -258,6 +258,7 @@ class CloudflareRoomSyncTransport(
                 requestMethod = method
                 connectTimeout = 5_000
                 readTimeout = 5_000
+                instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/json")
                 if (account != null) {
                     setRequestProperty("X-Account-Id", account.accountId)

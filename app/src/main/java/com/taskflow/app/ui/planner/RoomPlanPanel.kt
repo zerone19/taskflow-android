@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -249,23 +251,26 @@ internal fun RoomPlanPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val sendDraft = {
+                    val text = draftMessage.trim()
+                    if (text.isNotEmpty()) {
+                        onSendMessage(text)
+                        draftMessage = ""
+                    }
+                }
                 OutlinedTextField(
                     value = draftMessage,
                     onValueChange = { draftMessage = it },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Tulis pesan ke Room Plan…") },
                     singleLine = false,
-                    maxLines = 3
+                    maxLines = 3,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { sendDraft() })
                 )
                 FilledIconButton(
                     enabled = draftMessage.isNotBlank(),
-                    onClick = {
-                        val text = draftMessage.trim()
-                        if (text.isNotEmpty()) {
-                            onSendMessage(text)
-                            draftMessage = ""
-                        }
-                    }
+                    onClick = sendDraft
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, "Kirim pesan")
                 }

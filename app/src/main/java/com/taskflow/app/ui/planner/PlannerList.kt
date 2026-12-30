@@ -281,12 +281,13 @@ internal fun PlannerList(
             var until = 0L
             daily.sessions.forEach { task ->
                 val from = until
-                val start = task.startAt!!
+                val start = task.startAt ?: return@forEach
+                val end = task.endAt ?: return@forEach
                 if (from > 0 && from < start) item {
                     TextButton({ gap(from, start) }) { Text("+  Jeda ${from.clock()} – ${start.clock()}") }
                 }
                 item(key = task.id) { TaskRow(task, now, task.planId?.let { id -> planById[id] }, open, toggle) }
-                until = maxOf(until, task.endAt!!)
+                until = maxOf(until, end)
             }
             group("Jatuh tempo", daily.due)
         }
