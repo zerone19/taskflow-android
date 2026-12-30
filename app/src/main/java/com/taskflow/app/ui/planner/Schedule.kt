@@ -28,6 +28,10 @@ internal fun Long.shift(field: Int, amount: Int) =
 
 internal fun Task.deadlineDay() = dueDay ?: dueDate?.day()
 internal fun Task.deadline() = dueDay?.let { it.instant().shift(Calendar.DATE, 1) - 1 } ?: dueDate
+internal fun Task.autoCancelAt(): Long? =
+    deadline() ?: endAt ?: planDay?.let { it.instant().shift(Calendar.DATE, 1) - 1 }
+internal fun Task.isAutoCancelled(now: Long): Boolean =
+    !completed && !cancelled && (autoCancelAt()?.let { it < now } == true)
 internal fun Task.late(now: Long) = !completed && !cancelled && !isEvent && (deadline()?.let { it < now } == true)
 internal fun Task.planned(day: String) = planDay == day ||
     (startAt != null && endAt != null && startAt.day() <= day && (endAt - 1).day() >= day)

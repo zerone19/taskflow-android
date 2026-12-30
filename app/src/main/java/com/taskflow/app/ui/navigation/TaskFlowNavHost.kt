@@ -119,7 +119,7 @@ fun TaskFlowNavHost(
     val sections = model.sections
     if (model.failed || rows == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (model.failed) Button({ model.observe(taskRepository) }) { Text("Gagal membaca data · Coba lagi") }
+            if (model.failed) Button({ model.observe(taskRepository, planRepository) }) { Text("Gagal membaca data · Coba lagi") }
             else CircularProgressIndicator()
         }
         return
@@ -130,6 +130,11 @@ fun TaskFlowNavHost(
     LaunchedEffect(resume, rows, enabled) {
         model.reconcile(ctx, rows, enabled, refresh = lastResume != resume)
         lastResume = resume
+    }
+    LaunchedEffect(rows, now) {
+        model.autoCancelExpired(rows, now) { expired ->
+            taskRepository.updateTask(expired.copy(cancelled = true, updatedAt = now))
+        }
     }
     LaunchedEffect(rows.any { it.expiresAt != null }) {
         if (rows.any { it.expiresAt != null } && !prefs.getBoolean("notice", false)) {
@@ -401,13 +406,15 @@ fun TaskFlowNavHost(
                         }.collectAsState(emptyList())
                         var roomSyncing by remember(plan.id) { mutableStateOf(false) }
 
-                        suspend fun syncRoomNow() {
-                            val code = plan.roomCode?.takeIf(AccountIds::isValid) ?: return
-                            if (plan.kind != PlanKind.COLLABORATION || !online || !roomSyncTransport.isCloudConnected) return
+                        suspend fun syncRoomNow(manual: Boolean = false) {
+                            if (roomSyncing) return
+                            val currentPlan = planRepository.getPlanById(plan.id) ?: return
+                            val code = currentPlan.roomCode?.takeIf(AccountIds::isValid) ?: return
+                            if (currentPlan.kind != PlanKind.COLLABORATION || !online || !roomSyncTransport.isCloudConnected) return
                             roomSyncing = true
                             try {
-                                roomSyncTransport.ensureRoomCreated(plan, localAccount, online = true)
-                                val localSnapshot = planRepository.getRoomMessagesSync(plan.id)
+                                roomSyncTransport.ensureRoomCreated(currentPlan, localAccount, online = true)
+                                val localSnapshot = planRepository.getRoomMessagesSync(currentPlan.id)
                                 for (msg in localSnapshot) {
                                     if (msg.syncState != RoomSyncState.SYNCED) {
                                         val resultState = roomSyncTransport.publishMessage(code, msg, localAccount, online = true)
@@ -416,13 +423,13 @@ fun TaskFlowNavHost(
                                         }
                                     }
                                 }
-                                val latestLocal = planRepository.getRoomMessagesSync(plan.id)
+                                val latestLocal = planRepository.getRoomMessagesSync(currentPlan.id)
                                 val since = latestLocal.filter { it.syncState == RoomSyncState.SYNCED }
                                     .maxOfOrNull { it.createdAt } ?: 0L
                                 val existingKeys = latestLocal.mapTo(mutableSetOf()) {
                                     Triple(it.senderAccountId, it.createdAt, it.body)
                                 }
-                                roomSyncTransport.fetchNewMessages(code, plan.id, since, localAccount, online = true)
+                                roomSyncTransport.fetchNewMessages(code, currentPlan.id, since, localAccount, online = true)
                                     .onSuccess { pulled ->
                                         for (remote in pulled.messages) {
                                             val key = Triple(remote.senderAccountId, remote.createdAt, remote.body)
@@ -431,9 +438,17 @@ fun TaskFlowNavHost(
                                             }
                                         }
                                         if (pulled.members.isNotEmpty()) {
-                                            val merged = (plan.members + pulled.members).distinctBy { it.lowercase() }
-                                            if (merged.size != plan.members.size) {
-                                                planRepository.updatePlan(plan.copy(members = merged))
+                                            val refreshed = planRepository.getPlanById(currentPlan.id) ?: currentPlan
+                                            val merged = (refreshed.members + pulled.members).distinctBy { it.lowercase() }
+                                            if (merged.size != refreshed.members.size) {
+                                                planRepository.updatePlan(refreshed.copy(members = merged))
+                                            }
+                                        }
+                                    }
+                                    .onFailure {
+                                        if (manual) {
+                                            scope.launch {
+                                                snackbar.showSnackbar("Gagal menyinkronkan Room. Coba lagi.")
                                             }
                                         }
                                     }
@@ -575,7 +590,7 @@ fun TaskFlowNavHost(
                                 }
                             },
                             roomSyncing = roomSyncing,
-                            onSyncRoomNow = { scope.launch { syncRoomNow() } }
+                            onSyncRoomNow = { scope.launch { syncRoomNow(manual = true) } }
                         )
                     }
                 }
@@ -644,9 +659,17 @@ fun TaskFlowNavHost(
                         val itemPlan = task.planId?.let { pid -> plans.find { it.id == pid } }
                         val itemSection = task.sectionId?.let { sid -> sections.find { it.id == sid } }
                         Detail(task, subtaskRepository, { nav.navigate("editor/$id") }, { toggle(task) }, {
-                            model.write {
-                                check(taskRepository.updateTask(task.copy(cancelled = !task.cancelled,
-                                    updatedAt = System.currentTimeMillis())))
+                            val currentTime = System.currentTimeMillis()
+                            if (task.cancelled && task.autoCancelAt()?.let { it < currentTime } == true) {
+                                nav.navigate("editor/$id")
+                                scope.launch {
+                                    snackbar.showSnackbar("Pindahkan jadwal atau tenggat ke waktu mendatang untuk mengaktifkan kembali.")
+                                }
+                            } else {
+                                model.write {
+                                    check(taskRepository.updateTask(task.copy(cancelled = !task.cancelled,
+                                        updatedAt = currentTime)))
+                                }
                             }
                         }, {
                             model.write {
@@ -665,20 +688,28 @@ fun TaskFlowNavHost(
                     else Column {
                         Editor(seed, rows, offset, model.saving, { nav.popBackStack() }, { task ->
                             model.write {
-                                val savedId = if (task.id == 0L) taskRepository.insertTask(task) else {
-                                    if (!taskRepository.updateTask(task.copy(updatedAt = System.currentTimeMillis()))) {
+                                val saveTime = System.currentTimeMillis()
+                                val normalized = if (task.cancelled && task.autoCancelAt() != seed.autoCancelAt() &&
+                                    (task.autoCancelAt()?.let { it >= saveTime } ?: true)
+                                ) {
+                                    task.copy(cancelled = false)
+                                } else {
+                                    task
+                                }
+                                val savedId = if (normalized.id == 0L) taskRepository.insertTask(normalized) else {
+                                    if (!taskRepository.updateTask(normalized.copy(updatedAt = saveTime))) {
                                         model.error = "Item hilang. Salin isian sebelum kembali."
                                         return@write
                                     }
-                                    task.id
+                                    normalized.id
                                 }
                                 // Persist the trigger before leaving the form, even if Compose stops collecting.
-                                if (task.reminderAt != null || seed.reminderAt != null) {
-                                    model.reconcile(ctx, listOf(task.copy(id = savedId)), enabled,
+                                if (normalized.reminderAt != null || seed.reminderAt != null) {
+                                    model.reconcile(ctx, listOf(normalized.copy(id = savedId)), enabled,
                                         refresh = false, changedId = savedId).join()
                                 }
                                 nav.popBackStack()
-                                val alarm = task.reminderAt.takeUnless { task.completed || task.cancelled }
+                                val alarm = normalized.reminderAt.takeUnless { normalized.completed || normalized.cancelled }
                                 if (alarm != null && !enabled) {
                                     if (android.os.Build.VERSION.SDK_INT >= 33 && access == ReminderAccess.APP_BLOCKED &&
                                         !prefs.getBoolean("notificationAsked", false)) {
@@ -690,7 +721,7 @@ fun TaskFlowNavHost(
                                         }
                                     }
                                 }
-                                val date = task.planDay ?: task.startAt?.day() ?: task.deadlineDay()
+                                val date = normalized.planDay ?: normalized.startAt?.day() ?: normalized.deadlineDay()
                                 if ((alarm == null || enabled) && date != null && (date != day || tab == 3)) scope.launch {
                                     if (snackbar.showSnackbar("Tersimpan", "Lihat jadwal",
                                             duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {

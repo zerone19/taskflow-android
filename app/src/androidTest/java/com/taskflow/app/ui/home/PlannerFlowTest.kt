@@ -182,9 +182,14 @@ class PlannerFlowTest {
     }
 
     @Test fun conflictingSessionNeedsApproval() {
-        val today = System.currentTimeMillis().day()
-        dao.insertTaskSync(Task(title = "Rapat", startAt = today.instant("09:30"), endAt = today.instant("10:00")))
+        val tomorrow = System.currentTimeMillis().day().instant().let {
+            java.util.Calendar.getInstance().apply { timeInMillis = it; add(java.util.Calendar.DATE, 1) }.timeInMillis.day()
+        }
+        dao.insertTaskSync(Task(title = "Rapat", startAt = tomorrow.instant("09:30"), endAt = tomorrow.instant("10:00")))
         launch()
+        tap("Kalender")
+        if (tomorrow.endsWith("-01")) ui.onNodeWithContentDescription("Bulan berikutnya").performClick()
+        ui.onNodeWithContentDescription(tomorrow).performScrollTo().performClick()
         add()
         ui.onNodeWithText("Atur jam").performScrollTo().performClick()
         ui.onNodeWithText("Judul").performTextInput("Belajar")
@@ -219,5 +224,56 @@ class PlannerFlowTest {
         ui.onNodeWithText("Belajar").performScrollTo().assertIsDisplayed()
         ui.onNodeWithContentDescription("Buka kembali").performClick()
         ui.onNodeWithText("Belajar").assertDoesNotExist()
+    }
+
+    @Test fun createTaskWithLoudAlarmReminder() {
+        val tomorrow = System.currentTimeMillis().day().instant().let {
+            java.util.Calendar.getInstance().apply { timeInMillis = it; add(java.util.Calendar.DATE, 1) }.timeInMillis.day()
+        }
+        launch()
+        tap("Kalender")
+        if (tomorrow.endsWith("-01")) ui.onNodeWithContentDescription("Bulan berikutnya").performClick()
+        ui.onNodeWithContentDescription(tomorrow).performScrollTo().performClick()
+        add()
+        // Mode alert must be visible right away even before a reminder offset is chosen.
+        ui.onNodeWithText("Mode alert").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Mode alarm keras").performScrollTo().performClick()
+        ui.onNodeWithText("Pilih waktu pengingat di atas", substring = true).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Judul").performScrollTo().performTextInput("Ujian Pagi")
+        ui.onNodeWithText("Atur jam").performScrollTo().performClick()
+        ui.onNodeWithText("Tepat waktu").performScrollTo().performClick()
+        ui.onNodeWithText("Berbunyi keras berulang", substring = true).performScrollTo().assertIsDisplayed()
+        tap("Simpan")
+        ui.runOnIdle {
+            val saved = runBlocking { tasks.getTaskById(1) }!!
+            assertEquals(com.taskflow.app.data.model.ReminderType.LOUD_ALARM, saved.reminderType)
+            assertNotNull(saved.reminderAt)
+        }
+        ui.onNodeWithText("Ujian Pagi").performScrollTo().performClick()
+        ui.onNodeWithText("Mode alarm keras", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun createEventWithLoudAlarmReminder() {
+        val tomorrow = System.currentTimeMillis().day().instant().let {
+            java.util.Calendar.getInstance().apply { timeInMillis = it; add(java.util.Calendar.DATE, 1) }.timeInMillis.day()
+        }
+        launch()
+        tap("Kalender")
+        if (tomorrow.endsWith("-01")) ui.onNodeWithContentDescription("Bulan berikutnya").performClick()
+        ui.onNodeWithContentDescription(tomorrow).performScrollTo().performClick()
+        add()
+        tap("Kegiatan")
+        ui.onNodeWithText("Judul").performScrollTo().performTextInput("Rapat Penting")
+        ui.onNodeWithText("Atur jam").performScrollTo().performClick()
+        ui.onNodeWithText("Tepat waktu").performScrollTo().performClick()
+        ui.onNodeWithText("Mode alarm keras").performScrollTo().performClick()
+        tap("Simpan")
+        ui.waitUntil(5000) { runBlocking { tasks.getTaskById(1) != null } }
+        ui.runOnIdle {
+            val saved = runBlocking { tasks.getTaskById(1) }!!
+            assertTrue(saved.isEvent)
+            assertEquals(com.taskflow.app.data.model.ReminderType.LOUD_ALARM, saved.reminderType)
+            assertNotNull(saved.reminderAt)
+        }
     }
 }

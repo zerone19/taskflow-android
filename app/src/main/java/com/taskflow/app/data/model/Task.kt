@@ -10,6 +10,11 @@ enum class Priority {
     HIGH
 }
 
+enum class ReminderType(val label: String) {
+    NOTIFICATION("Mode notifikasi biasa"),
+    LOUD_ALARM("Mode alarm keras")
+}
+
 /**
  * Domain model untuk Task.
  * Field opsional (dueDate, tags, assignee, storyPoints) tersedia untuk masa depan
@@ -32,6 +37,7 @@ data class Task(
     val endAt: Long? = null,
     val dueDay: String? = null,
     val reminderAt: Long? = null,
+    val reminderType: ReminderType = ReminderType.NOTIFICATION,
     val expiresAt: Long? = null,      // epoch millis; null = tidak ada expiry
     val planId: Long? = null,
     val sectionId: Long? = null,

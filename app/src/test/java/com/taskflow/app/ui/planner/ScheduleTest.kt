@@ -70,4 +70,22 @@ class ScheduleTest {
         assertTrue(result.daily.isEmpty())
         assertEquals(listOf(both), result.sessions)
     }
+
+    @Test fun autoCancelUsesDeadlineBeforePlanAndIgnoresCompletedOrUndated() {
+        val withDeadline = first.copy(isEvent = false, dueDate = next.instant("12:00"))
+        assertFalse(withDeadline.isAutoCancelled(date.instant("11:00")))
+        assertFalse(withDeadline.isAutoCancelled(next.instant("12:00")))
+        assertTrue(withDeadline.isAutoCancelled(next.instant("12:01")))
+
+        assertFalse(first.isAutoCancelled(date.instant("10:00")))
+        assertTrue(first.isAutoCancelled(date.instant("10:01")))
+
+        val allDay = Task(title = "Baca buku", planDay = date)
+        assertFalse(allDay.isAutoCancelled(date.instant("23:59")))
+        assertTrue(allDay.isAutoCancelled(next.instant()))
+
+        assertFalse(allDay.copy(completed = true).isAutoCancelled(next.instant()))
+        assertFalse(allDay.copy(cancelled = true).isAutoCancelled(next.instant()))
+        assertFalse(Task(title = "Tanpa tanggal").isAutoCancelled(next.instant()))
+    }
 }

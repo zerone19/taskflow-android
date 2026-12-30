@@ -100,4 +100,31 @@ class PlannerViewModelTest {
         advanceUntilIdle()
         assertEquals(1, calls)
     }
+
+    @Test
+    fun autoCancelExpiredUpdatesOnlyPastActiveTasks() = runTest {
+        val model = PlannerViewModel()
+        val now = "2026-12-30".instant("12:00")
+        val expiredPlan = Task(id = 1, title = "Lewat", planDay = "2026-12-29")
+        val expiredEvent = Task(id = 2, title = "Rapat lewat", isEvent = true,
+            startAt = "2026-12-30".instant("09:00"), endAt = "2026-12-30".instant("10:00"))
+        val stillActiveByDeadline = Task(id = 3, title = "Belum tenggat",
+            startAt = "2026-12-30".instant("09:00"), endAt = "2026-12-30".instant("10:00"),
+            dueDate = "2026-12-30".instant("18:00"))
+        val completedPast = Task(id = 4, title = "Selesai", planDay = "2026-12-29", completed = true)
+        val alreadyCancelled = Task(id = 5, title = "Batal", planDay = "2026-12-29", cancelled = true)
+        val undated = Task(id = 6, title = "Tanpa tanggal")
+        val updatedIds = mutableListOf<Long>()
+
+        val job = model.autoCancelExpired(
+            data = listOf(expiredPlan, expiredEvent, stillActiveByDeadline, completedPast, alreadyCancelled, undated),
+            now = now
+        ) { task ->
+            updatedIds.add(task.id)
+        }
+        advanceUntilIdle()
+        job?.join()
+
+        assertEquals(listOf(1L, 2L), updatedIds)
+    }
 }

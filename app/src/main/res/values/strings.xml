@@ -4,4 +4,6 @@
     <!-- Reminder Worker -->
     <string name="reminder_channel_name">Pengingat TaskFlow</string>
     <string name="reminder_channel_description">Notifikasi untuk tugas dan kegiatan terjadwal</string>
+    <string name="reminder_alarm_channel_name">Alarm Keras TaskFlow</string>
+    <string name="reminder_alarm_channel_description">Alarm bersuara keras dan getar kuat untuk pengingat penting</string>
 </resources>

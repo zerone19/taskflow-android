@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TaskDatabaseMigrationTest {
+    @Test fun upgradeV10() = verifyUpgrade(10, true)
     @Test fun upgradeV9() = verifyUpgrade(9, true)
     @Test fun upgradeV8() = verifyUpgrade(8, true)
     @Test fun upgradeV7() = verifyUpgrade(7, true)
@@ -54,7 +55,7 @@ class TaskDatabaseMigrationTest {
                 if (version >= 8) {
                     db.execSQL("ALTER TABLE tasks ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0")
                 }
-                if (version == 9) {
+                if (version >= 9) {
                     db.execSQL(
                         "CREATE TABLE IF NOT EXISTS plans (" +
                             "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -88,6 +89,23 @@ class TaskDatabaseMigrationTest {
                         "INSERT INTO plans (id, name, description, kind, icon, colorHex, notes, status, members, createdAt, updatedAt) " +
                             "VALUES (5, 'Plan Lama V9', '', 'COLLABORATION', 'flag', 0, '', 'ACTIVE', 'Kina', 1, 2)"
                     )
+                }
+                if (version >= 10) {
+                    db.execSQL("ALTER TABLE plans ADD COLUMN roomCode TEXT")
+                    db.execSQL("ALTER TABLE plans ADD COLUMN ownerAccountId TEXT")
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS room_messages (" +
+                            "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "planId INTEGER NOT NULL, " +
+                            "senderAccountId TEXT NOT NULL, " +
+                            "senderName TEXT NOT NULL, " +
+                            "body TEXT NOT NULL, " +
+                            "kind TEXT NOT NULL, " +
+                            "syncState TEXT NOT NULL, " +
+                            "createdAt INTEGER NOT NULL, " +
+                            "FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE)"
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_room_messages_planId ON room_messages(planId)")
                 }
                 db.version = version
             }
@@ -139,14 +157,25 @@ class TaskDatabaseMigrationTest {
                     )
                     assertEquals(1, database.roomMessageDao().getMessagesForPlanSync(planId).size)
                     assertEquals("12345678", database.planDao().getPlanByRoomCode("12345678")?.roomCode)
-                    if (version == 9) {
+                    if (version >= 9) {
                         val existingV9 = database.planDao().getPlanById(5)!!
                         assertEquals("Plan Lama V9", existingV9.name)
                         assertEquals(null, existingV9.roomCode)
                         assertEquals(null, existingV9.ownerAccountId)
                     }
-                    database.taskDao().updateTask(task.copy(cancelled = true, planId = planId, sectionId = sectionId, assignee = "Kina"))
+                    assertEquals("NOTIFICATION", task.reminderType)
+                    assertEquals(com.taskflow.app.data.model.ReminderType.NOTIFICATION, task.toDomain().reminderType)
+                    database.taskDao().updateTask(
+                        task.copy(
+                            cancelled = true,
+                            planId = planId,
+                            sectionId = sectionId,
+                            assignee = "Kina",
+                            reminderType = "LOUD_ALARM"
+                        )
+                    )
                     val linked = database.taskDao().getTaskById(7)!!.toDomain()
+                    assertEquals(com.taskflow.app.data.model.ReminderType.LOUD_ALARM, linked.reminderType)
                     assertEquals(true, linked.cancelled)
                     assertEquals(planId, linked.planId)
                     assertEquals(sectionId, linked.sectionId)

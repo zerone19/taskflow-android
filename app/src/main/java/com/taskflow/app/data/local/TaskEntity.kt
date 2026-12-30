@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.taskflow.app.data.model.Priority
+import com.taskflow.app.data.model.ReminderType
 import com.taskflow.app.data.model.Task
 
 /**
@@ -29,6 +30,7 @@ data class TaskEntity(
     val endAt: Long? = null,
     val dueDay: String? = null,
     val reminderAt: Long? = null,
+    val reminderType: String = ReminderType.NOTIFICATION.name,
     val expiresAt: Long? = null,  // epoch millis; null = tidak ada expiry
     val reminderSent: Boolean = false,  // flag untuk reminder sudah dikirim
     val planId: Long? = null,
@@ -55,6 +57,7 @@ fun TaskEntity.toDomain(): Task = Task(
     endAt = endAt,
     dueDay = dueDay,
     reminderAt = reminderAt,
+    reminderType = ReminderType.entries.find { it.name == reminderType } ?: ReminderType.NOTIFICATION,
     expiresAt = expiresAt,
     planId = planId,
     sectionId = sectionId,
@@ -78,6 +81,7 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     endAt = endAt,
     dueDay = dueDay,
     reminderAt = reminderAt,
+    reminderType = reminderType.name,
     expiresAt = expiresAt,
     reminderSent = false,
     planId = planId,

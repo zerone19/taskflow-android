@@ -38,6 +38,7 @@ class ReminderWorker(
     companion object {
         const val WORK_NAME = "reminder"
         const val CHANNEL_ID = "reminder_channel"
+        const val LOUD_ALARM_CHANNEL_ID = "reminder_loud_alarm_channel"
         const val KEY_DUE_DATE = "due_date"
         const val KEY_TASK_ID = "task_id"
     }

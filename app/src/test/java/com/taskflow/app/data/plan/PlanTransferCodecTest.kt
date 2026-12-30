@@ -9,6 +9,7 @@ import com.taskflow.app.data.model.PlanKind
 import com.taskflow.app.data.model.PlanSection
 import com.taskflow.app.data.model.PlanStatus
 import com.taskflow.app.data.model.Priority
+import com.taskflow.app.data.model.ReminderType
 import com.taskflow.app.data.model.RoomMessage
 import com.taskflow.app.data.model.RoomMessageKind
 import com.taskflow.app.data.model.Subtask
@@ -54,6 +55,8 @@ class PlanTransferCodecTest {
                 priority = Priority.HIGH,
                 planDay = "2026-12-30",
                 dueDay = "2027-01-02",
+                reminderAt = 1_767_000_000_000L,
+                reminderType = ReminderType.LOUD_ALARM,
                 tags = listOf("Proyek", "Kerjaan"),
                 planId = 42,
                 sectionId = 10,
@@ -111,6 +114,8 @@ class PlanTransferCodecTest {
         assertEquals(listOf("Pengembangan", "Pengujian"), decoded.sections.map { it.name })
         assertEquals(2, decoded.items.size)
         assertEquals("Kina", decoded.items[0].assignee)
+        assertEquals(ReminderType.LOUD_ALARM, decoded.items[0].reminderType)
+        assertEquals(ReminderType.NOTIFICATION, decoded.items[1].reminderType)
         assertEquals(2, decoded.items[0].subtasks.size)
         assertTrue(decoded.items[0].subtasks[0].completed)
         assertEquals(true, decoded.items[1].isEvent)
@@ -121,12 +126,13 @@ class PlanTransferCodecTest {
 
     @Test
     fun decodeRemainsCompatibleWithLegacyV1FilesWithoutRoomFields() {
-        val legacyJson = """{"format":"taskflow-plan","version":1,"plan":{"name":"Plan Lama"},"sections":[],"items":[]}"""
+        val legacyJson = """{"format":"taskflow-plan","version":1,"plan":{"name":"Plan Lama"},"sections":[],"items":[{"title":"Item Lama"}]}"""
         val decoded = PlanTransferCodec.decode(legacyJson).getOrThrow()
         assertEquals("Plan Lama", decoded.plan.name)
         assertNull(decoded.plan.roomCode)
         assertNull(decoded.plan.ownerAccountId)
         assertTrue(decoded.roomMessages.isEmpty())
+        assertEquals(ReminderType.NOTIFICATION, decoded.items.single().reminderType)
     }
 
     @Test

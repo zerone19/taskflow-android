@@ -96,4 +96,13 @@ class ScheduleActivityTest {
         back()
         ui.onNodeWithText("1 dari 1 jadwal terlaksana").assertIsDisplayed()
     }
+
+    @Test fun pastDeadlineTaskAutomaticallyBecomesCancelled() {
+        val id = dao.insertTaskSync(Task(title = "Tenggat lampau", dueDay = "2001-01-01"))
+        launch()
+        ui.waitUntil(5000) { dao.getTasksSync().find { it.id == id }?.cancelled == true }
+        ui.onNodeWithText("Semua").performClick()
+        ui.onAllNodesWithText("Cancelled").onFirst().performClick()
+        ui.onNodeWithText("Tenggat lampau").performScrollTo().assertIsDisplayed()
+    }
 }

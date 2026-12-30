@@ -141,6 +141,16 @@ internal class PlannerViewModel : ViewModel() {
         }
     }
 
+    fun autoCancelExpired(data: List<Task>, now: Long, update: suspend (Task) -> Unit): Job? {
+        val expired = data.filter { it.isAutoCancelled(now) }
+        if (expired.isEmpty()) return null
+        return enqueue {
+            for (task in expired) {
+                update(task)
+            }
+        }
+    }
+
     fun markOffline() {
         updateJob?.cancel()
         updateState = UpdateCheckState.Offline

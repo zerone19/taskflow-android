@@ -66,7 +66,7 @@ internal fun Detail(
             Text(task.range() ?: "Tanpa rencana", color = MaterialTheme.colorScheme.primary)
             task.dueLabel()?.let { Text("Tenggat · $it") }
             if (task.cancelled) Text("Cancelled", color = MaterialTheme.colorScheme.error)
-            else if (!task.completed) task.reminderAt?.let { Text("Pengingat · ${it.format("d MMM yyyy HH:mm")}") }
+            else if (!task.completed) task.reminderAt?.let { Text("Pengingat · ${it.format("d MMM yyyy HH:mm")} · ${task.reminderType.label}") }
             if (!task.isEvent) Text("Prioritas · ${priorities[task.priority.ordinal]}")
             if (task.tags.isNotEmpty()) Text(task.tags.joinToString("  ") { "#$it" })
             if (task.description.isNotBlank()) Text(task.description)

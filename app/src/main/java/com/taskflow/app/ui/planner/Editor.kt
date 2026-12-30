@@ -20,6 +20,7 @@ import com.taskflow.app.data.model.Plan
 import com.taskflow.app.data.model.PlanKind
 import com.taskflow.app.data.model.PlanSection
 import com.taskflow.app.data.model.Priority
+import com.taskflow.app.data.model.ReminderType
 import com.taskflow.app.data.model.Task
 import java.util.Calendar
 
@@ -337,7 +338,7 @@ internal fun Editor(
                 FlowRow {
                     OutlinedButton({ dateField = DateField.DUE }) { Text(due?.instant("12:00")?.format("d MMM yyyy") ?: "Tambah tenggat") }
                     if (due != null) {
-                        TextButton({ timeField = TimeField.DUE }) { Text(if (item.dueDay == null) item.dueDate!!.clock() else "Jam") }
+                        TextButton({ timeField = TimeField.DUE }) { Text(if (item.dueDay == null) item.dueDate?.clock() ?: "Jam" else "Jam") }
                         TextButton({ change(item.copy(dueDay = null, dueDate = null)) }) { Text("Hapus") }
                     }
                 }
@@ -356,6 +357,27 @@ internal fun Editor(
                 }
             }
             trigger?.let { Text(it.format("EEEE, d MMM yyyy HH:mm")) }
+            HorizontalDivider()
+            Section(
+                if (item.reminderType == ReminderType.LOUD_ALARM) Icons.Default.Alarm
+                else Icons.Default.NotificationsActive,
+                "Mode alert"
+            )
+            Choices(ReminderType.entries.map { it.label }, item.reminderType.ordinal) { idx ->
+                change(item.copy(reminderType = ReminderType.entries[idx]))
+            }
+            if (item.reminderType == ReminderType.LOUD_ALARM) {
+                val reminderActive = draft.offset != null || draft.custom != null
+                Text(
+                    if (reminderActive) {
+                        "Berbunyi keras berulang memakai saluran alarm dan getar kuat sampai dimatikan."
+                    } else {
+                        "Pilih waktu pengingat di atas agar mode alarm keras aktif saat jadwal tiba."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (!item.isEvent) {
                 HorizontalDivider()
                 Section(Icons.Default.LowPriority, "Prioritas")

@@ -6,6 +6,7 @@ import com.taskflow.app.data.model.PlanKind
 import com.taskflow.app.data.model.PlanSection
 import com.taskflow.app.data.model.PlanStatus
 import com.taskflow.app.data.model.Priority
+import com.taskflow.app.data.model.ReminderType
 import com.taskflow.app.data.model.RoomMessage
 import com.taskflow.app.data.model.RoomMessageKind
 import com.taskflow.app.data.model.RoomSyncState
@@ -39,6 +40,7 @@ data class PlanTransferItem(
     val dueDay: String? = null,
     val dueDate: Long? = null,
     val reminderAt: Long? = null,
+    val reminderType: ReminderType = ReminderType.NOTIFICATION,
     val tags: List<String> = emptyList(),
     val sectionKey: String? = null,
     val assignee: String? = null,
@@ -92,6 +94,7 @@ object PlanTransferCodec {
                 dueDay = task.dueDay,
                 dueDate = task.dueDate,
                 reminderAt = task.reminderAt,
+                reminderType = task.reminderType,
                 tags = task.tags,
                 sectionKey = task.sectionId?.let { keyById[it] },
                 assignee = task.assignee,
@@ -156,6 +159,7 @@ object PlanTransferCodec {
                     "dueDay" to item.dueDay,
                     "dueDate" to item.dueDate,
                     "reminderAt" to item.reminderAt,
+                    "reminderType" to item.reminderType.name,
                     "tags" to item.tags,
                     "sectionKey" to item.sectionKey,
                     "assignee" to item.assignee,
@@ -275,6 +279,7 @@ object PlanTransferCodec {
                 dueDay = dueDay,
                 dueDate = dueDate,
                 reminderAt = (obj["reminderAt"] as? Number)?.toLong(),
+                reminderType = ReminderType.entries.find { it.name == (obj["reminderType"] as? String) } ?: ReminderType.NOTIFICATION,
                 tags = parseStringList(obj["tags"]).distinctBy { it.lowercase() },
                 sectionKey = sectionKey,
                 assignee = assignee,
@@ -337,6 +342,7 @@ object PlanTransferCodec {
                     dueDay = item.dueDay,
                     dueDate = item.dueDate,
                     reminderAt = item.reminderAt,
+                    reminderType = item.reminderType,
                     tags = item.tags,
                     planId = planId,
                     sectionId = item.sectionKey?.let { sectionIdByKey[it] },
