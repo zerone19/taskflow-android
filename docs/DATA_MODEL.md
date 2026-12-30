@@ -1,4 +1,4 @@
-# Penyimpanan jadwal · Room 8
+# Penyimpanan jadwal · Room 10
 
 Satu baris tasks mewakili satu tugas atau kegiatan. Sesi tugas melekat pada ID yang sama. subtasks.taskId tetap mengacu ke tasks.id dengan ON DELETE CASCADE. Hapus menyimpan snapshot induk dan anak untuk pemulihan transaksi.
 
@@ -19,3 +19,17 @@ Tambahkan kolom dalam transaksi migrasi Room, tanpa membangun ulang tabel atau f
 ## Migrasi 7 ke 8
 
 Tambah tasks.cancelled INTEGER NOT NULL DEFAULT 0. Semua data lama, termasuk completed, jadwal dan subtugas, dipertahankan. Status Cancelled hanya berasal dari pembatalan eksplisit. Item yang dibatalkan tidak menghalangi waktu lain dan tidak memicu pengingat. Pengaktifan kembali memulihkan jadwal serta pengingat yang masih relevan.
+
+## Migrasi 8 ke 9 · Plan & Section
+
+- Buat tabel `plans` (`id`, `name`, `description`, `kind` [`PERSONAL`/`COLLABORATION`], `icon`, `colorHex`, `startDay`, `targetDay`, `notes`, `status` [`ACTIVE`/`PAUSED`/`COMPLETED`/`ARCHIVED`], `members` dipisahkan baris baru, `createdAt`, `updatedAt`).
+- Buat tabel `plan_sections` (`id`, `planId`, `name`, `position`) dengan `FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE` dan indeks `index_plan_sections_planId`.
+- Tambah kolom nullable pada `tasks`: `planId INTEGER`, `sectionId INTEGER`, `assignee TEXT`, beserta indeks `index_tasks_planId`. Tugas lama tetap valid tanpa Plan.
+- Penghapusan Plan dijalankan dalam transaksi `deletePlanDetachingTasks`: lepaskan `planId`, `sectionId`, dan `assignee` pada `tasks` sebelum menghapus baris `plans`, sehingga seluruh tugas/kegiatan tetap tersimpan sebagai item mandiri. Penghapusan bagian (`deleteSectionDetachingTasks`) hanya mengosongkan `sectionId` tanpa menghapus item dari Plan.
+
+## Migrasi 9 ke 10 · Local Account & Room Plan
+
+- Tambah kolom nullable pada `plans`: `roomCode TEXT` (Invite ID 8 digit) dan `ownerAccountId TEXT` (ID akun pembuat Room).
+- Buat tabel `room_messages` (`id`, `planId`, `senderAccountId`, `senderName`, `body`, `kind` [`CHAT`/`SYSTEM`], `syncState` [`LOCAL_ONLY`/`PENDING_SYNC`/`SYNCED`], `createdAt`) dengan `FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE` dan indeks `index_room_messages_planId`.
+- Identitas akun lokal (ID 8 digit acak via `SecureRandom`, nama tampilan, peran, warna avatar) disimpan terpisah di DataStore `local_account_prefs`.
+- Komunikasi Room Plan memakai abstraksi `RoomSyncTransport` (`LocalRoomSyncTransport` sebagai implementasi offline-first saat ini) agar backend Supabase/Firebase dapat disambungkan kemudian tanpa mengubah UI.

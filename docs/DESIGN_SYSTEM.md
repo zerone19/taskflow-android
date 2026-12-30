@@ -47,4 +47,4 @@ Buka **Pengaturan → Tema aplikasi**. Setiap baris menampilkan contoh warna, na
 | Dracula | Latar ungu gelap dengan aksen merah muda dan hijau. |
 | Monochrome | Hitam, putih dan abu-abu. |
 
-Pilihan manual tetap berlaku saat mode Android berubah. Nilai lama `dark_mode` dipertahankan sebagai Light atau Dark sampai pengguna memilih tema. Pilih Ikuti sistem untuk kembali ke pengaturan otomatis. Tema berlaku pada layar Compose termasuk ilustrasi dan grafik. Ikon peluncur, layar pembuka Android dan dialog tanggal serta jam bawaan Android menggunakan tema masing-masing.
+Pilihan manual tetap berlaku saat mode Android berubah. Nilai lama `dark_mode` dipertahankan sebagai Light atau Dark sampai pengguna memilih tema. Pilih Ikuti sistem untuk kembali ke pengaturan otomatis. Tema berlaku pada layar Compose termasuk ilustrasi, grafik, pemilih tanggal dan pemilih jam. Ikon peluncur dan layar pembuka Android menggunakan tema masing-masing.

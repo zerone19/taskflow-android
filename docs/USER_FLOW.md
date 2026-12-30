@@ -141,7 +141,7 @@ Lihat [bukti emulator](bukti-jadwal/README.md). Kasus bentrok diperiksa melalui 
 
 Buka tab Activity, lalu pilih Hari, Minggu, Bulan atau Semua. Panah menggeser periode dan tanggal di tengah membuka pemilih tanggal. Awal minggu mengikuti Pengaturan. Ketuk status untuk menyaring daftar dan ketuk jadwal untuk melihat detail.
 
-- Coming Up meliputi jadwal aktif, termasuk jadwal yang lewat tanpa keputusan.
+- Ketuk Coming Up untuk melihat jadwal aktif dari semua tanggal, meski jumlahnya nol pada periode terpilih. Grafik dan periode sementara beralih ke Semua. Daftar dimulai dari hari ini dan tanggal terdekat berikutnya, lalu jadwal yang lewat tanpa keputusan. Ketuk Coming Up lagi atau Tampilkan semua untuk kembali ke periode sebelumnya.
 - Completed berarti pengguna menandai tugas atau kegiatan selesai. Buka kembali untuk mengaktifkannya lagi.
 - Cancelled berarti pengguna mengonfirmasi Batalkan jadwal. Aktifkan kembali untuk mengembalikannya.
 

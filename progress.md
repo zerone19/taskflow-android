@@ -2,7 +2,7 @@
 
 > Status update sebagai **Arona Arcanova**, AI agent yang sedang melalui evaluasi pengembangan Android.
 > Dokumen ini dilanjutkan per checkpoint evaluasi (TEST 01–TEST 17) dan mencatat hasil nyata — bukan harapan.
-> Pembaruan terakhir: **2026-12-27**.
+> Pembaruan terakhir: **2026-12-29**.
 
 ---
 
@@ -10,7 +10,7 @@
 
 - **Project**: TaskFlow — Android Agent Sandbox
 - **Tujuan**: Mengevaluasi kemampuan AI agent untuk pengembangan Android native (Kotlin + Jetpack Compose + Material 3)
-- **Status Umum** — TEST 01–17 selesai. Implementasi jadwal lokal memakai Room 8 dan empat tab termasuk Activity. Fitur AI telah dihapus dari build terbaru. Lihat catatan pengujian 27 Desember di akhir dokumen.
+- **Status Umum** — TEST 01–17 selesai. Implementasi lokal kini memakai Room 10, 5 tab + FAB (Hari Ini, Kalender, Plan, Tugas, Activity), fitur Plan Personal & Kolaborasi dengan berbagi berkas `.taskflow`, notifikasi pembaruan online di Pengaturan, Local Account ber-ID 8 digit (token terenkripsi Android Keystore), serta backend Collaboration Room Plan live (URL & ID disembunyikan dari UI dan repositori publik). Fitur AI telah dihapus dari build terbaru. Lihat catatan lengkap di [pembaruan 29 Desember 2026](#pembersihan-kode-lama-audit-bug-dan-fitur-plan--29-desember-2026).
 - **Repo GitHub**: https://github.com/zerone19/taskflow-android (PUBLIC, terpush & terverifikasi)
 - **Release v1.0.0**: ✅ LIVE — APK (unsigned) + AAB ter-upload sebagai release asset (lihat bagian Release di bawah)
 - **Release v1.0.1**: ✅ LIVE — APK + AAB (logo update)
@@ -1670,3 +1670,216 @@ Lint debug berhasil dengan 0 error dan 48 peringatan, sama dengan jumlah sebelum
 - Deskripsi **About** di [repositori publik](https://github.com/zerone19/taskflow-android) sudah diperbarui dan diverifikasi. Deskripsi menonjolkan pengelolaan jadwal kuliah, tugas, dan tenggat kerja dengan kalender, tag, dan pengingat tanpa akun atau koneksi internet.
 
 Pengujian berikutnya mencakup pemasangan APK di atas versi sebelumnya untuk memeriksa data lokal, pemulihan pengingat setelah perangkat dimulai ulang, serta ketepatan notifikasi saat penghemat baterai aktif di perangkat fisik.
+
+## Coming Up lintas tanggal · 27 Desember 2026
+
+- Ketuk Coming Up di Activity untuk melihat jadwal aktif dari semua tanggal, termasuk saat periode awal kosong. Jadwal hari ini dan mendatang diurutkan dari tanggal terdekat, diikuti jadwal lewat. Melepas filter mengembalikan periode sebelumnya.
+- Build debug dan instrumentasi berhasil. Seluruh 83 tes unit dan 3 tes ScheduleActivityTest di emulator API 37 lulus. Lint debug melaporkan tidak ada masalah pada pemeriksaan ini. [Bukti kegiatan dan tenggat lintas bulan](docs/bukti-jadwal/coming-up.png). Belum diuji di perangkat fisik.
+
+## Pemilih jam Material 3 · 27 Desember 2026
+
+- Dialog jam mulai, akhir, tenggat dan pengingat khusus mengikuti tema aplikasi. Gunakan [jam analog](docs/redesign/clock.png) atau [input angka](docs/redesign/clock-input.png) dalam format 24 jam. Perubahan berlaku setelah pengguna mengetuk Terapkan. Pemilih tanggal tetap bawaan Android.
+- Build debug dan instrumentasi berhasil, 83 tes unit serta 8 PlannerFlowTest lulus di emulator API 37. Lint debug tanpa temuan. Tes baru memeriksa perpindahan mode, penerapan 08:35 dan pembatalan perubahan jam akhir. Label Hour dan Minute mengikuti bahasa sistem emulator. Belum diuji di perangkat fisik.
+
+## Pemilih tanggal Material 3 · 27 Desember 2026
+
+- [Kalender bertema TaskFlow](docs/redesign/date-picker.png) dengan tanggal bahasa Indonesia dan input manual dipakai untuk rencana, akhir, tenggat, pengingat khusus dan Activity. Konversi tanggal kalender memakai UTC. Pengingat khusus membuka tanggal pengingat sebelumnya bila tersedia.
+- Build debug dan instrumentasi berhasil. Semua 83 tes unit lulus. Lint mencatat 0 error dan 1 peringatan AppBundleLocaleChanges karena konfigurasi bahasa kalender. Pengujian dilakukan memakai APK debug, belum melalui AAB atau perangkat fisik.
+- Tes perubahan tanggal rencana dan pembatalan tenggat lulus di emulator API 37 pada 360 dan 411 dp. Rangkaian PlannerFlowTest dan ScheduleActivityTest lulus 10/12 pada 360 dp dan 11/12 pada 411 dp. Tes Coming Up gagal melihat kartu kedua pada 360 dp. Tes undoRecoversIdentityAndSearch gagal saat membuka hasil pencarian di kedua ukuran dan saat diuji sendiri. Penyebab belum dipastikan.
+
+## Perbaikan peringatan bahasa dan tes daftar · 27 Desember 2026
+
+- Menonaktifkan pemisahan bahasa dalam App Bundle agar sumber daya kalender tersedia secara offline. Pemeriksaan BundleConfig.pb pada AAB rilis lokal tanpa tanda tangan memastikan LANGUAGE dinonaktifkan sebagai dimensi pemisahan. Ukuran instalasi dari bundle dapat bertambah.
+- Tes Coming Up menggulir ke ID jadwal. Kedua tes pencarian menunggu ukuran daftar stabil saat keyboard dibuka dan mengambil ulang kartu berdasarkan judul setelah menggulir ke ID tugas. Tidak ada perubahan alur pengguna.
+- Build debug, instrumentasi dan bundleRelease berhasil. Lint debug tanpa temuan. Gradle menggunakan hasil 83 tes unit yang tersimpan. Hasil akhir emulator API 37 untuk PlannerFlowTest, ScheduleActivityTest dan HomeNavigationTest lulus 13/13 pada 360 dp dan 13/13 pada 411 dp. Perangkat fisik dan instalasi melalui Play belum diuji.
+
+## Pengingat saat aplikasi tidak terbuka · 27 Desember 2026
+
+- Laporan pengguna di Infinix GT 30 5G dengan Android 16 menyebutkan notifikasi pengingat baru muncul saat TaskFlow dibuka. Penundaan WorkManager saat Doze merupakan salah satu kemungkinan penyebab.
+- Mode standar sebelumnya mengandalkan WorkManager saja. Sekarang AlarmManager memakai setAndAllowWhileIdle tanpa akses presisi atau jika akses berubah saat pemasangan. Alarm presisi tetap memakai setExactAndAllowWhileIdle. WorkManager tetap menjadi cadangan. Formulir menunggu sinkronisasi ID yang disimpan sebelum ditutup.
+- Build debug dan instrumentasi berhasil, 83 tes unit lulus dan lint debug tanpa temuan. Dua tes mode standar, tes pemulihan presisi dan sembilan PlannerFlowTest lulus.
+- [Percobaan latar belakang](docs/pengingat/README.md#memeriksa-alarm-tanpa-proses-aplikasi) pada emulator API 37, tanpa proses aplikasi dan tanpa cadangan WorkManager, layar mati dan Doze paksa. Mode standar menargetkan 23:31:19.776 dengan rentang 26,234 detik. Android memulai proses penerima 23:31:46.017 dan notifikasi ID 3 tercatat. Mode presisi menargetkan 23:32:34.767 dan penerima dimulai 23:32:34.773, notifikasi ID 4 tercatat. Waktu tersebut adalah waktu mulai proses, bukan saat pengguna mendengar notifikasi.
+- Belum diuji di Infinix GT 30 5G Android 16. Status izin dan pembatasan perangkat pengguna belum diketahui. Perubahan lokal belum dirilis.
+- [ ] Uji di perangkat tersebut dengan layar mati tanpa membuka TaskFlow. Catat izin notifikasi, akses alarm presisi, pembatasan baterai XOS, waktu target dan waktu notifikasi muncul.
+
+## Small Phone dan Plan 28 Desember 2026
+
+### Perubahan lingkungan yang sudah diverifikasi
+
+- [x] Atas permintaan pengguna, ganti target utama pengembangan dari Medium Phone ke **Small Phone**. AVD `Small_Phone` dibuat dengan image Android API 37.0 Google Play x86_64. Medium Phone beserta datanya tetap tersedia.
+- [x] Perbaiki jalur AVD dari direktori pengguna lama di `.idea/deploymentTargetSelector.xml` untuk `app`, `main`, `unitTest` dan `androidTest`. Konfigurasi ini lokal dan tidak dilacak Git. AVD perlu tersedia sendiri pada mesin lain.
+- [x] Verifikasi lewat ADB setelah boot. Nama AVD sesuai, resolusi 720 × 1280 piksel pada 320 dpi, setara 360 × 640 dp. APK debug yang sudah tersedia berhasil dipasang dan `com.taskflow.app/.MainActivity` aktif di depan. Pengujian ini hanya mencakup peluncuran lewat ADB. Tombol Run di IDE, build baru dan seluruh rangkaian tes belum diuji ulang dalam sesi ini.
+
+Rilis terakhir yang tercatat tetap v1.0.3. Perubahan lokal Coming Up lintas tanggal, pemilih jam dan tanggal Material 3, perbaikan tes daftar serta alarm latar belakang belum dirilis. Pengujian Infinix di atas tetap terbuka.
+
+### Usulan pengguna dan kebutuhan yang ingin dipenuhi
+
+Pengguna mengusulkan **Plan** untuk menyatukan jadwal dan rencana dalam satu grup. Seluruh bagian berikut merupakan bahan diskusi. Plan belum diimplementasikan, cakupan pribadi atau kolaboratif belum diputuskan, dan urutan rilis belum disepakati.
+
+Pengguna yang membagi waktu antara kuliah, pekerjaan dan kegiatan pribadi perlu melihat tujuan, pekerjaan berikutnya, waktu yang tersedia dan perkembangan setiap rencana. Dua temuan memberi konteks awal.
+
+- Dalam [Microsoft Work Trend Index 2025](https://www.microsoft.com/en-us/worklab/work-trend-index/breaking-down-infinite-workday), 48% pekerja yang disurvei merasa pekerjaan mereka kacau dan terfragmentasi.
+- [HEPI dan Advance HE 2026](https://www.hepi.ac.uk/reports/the-student-academic-experience-survey-2026/) mencatat rata-rata komitmen belajar dan kerja 44,2 jam per minggu bagi mahasiswa penuh waktu di Inggris yang juga bekerja.
+
+Kedua survei belum mengukur kebutuhan pengguna TaskFlow di Indonesia. Sebagai pembanding desain, [Todoist](https://www.todoist.com/help/todoist/get-started/get-started-with-todoist-OgNNJR) mengelompokkan pekerjaan dalam proyek dan bagian. [Google Calendar](https://workspaceupdates.googleblog.com/2025/11/block-time-for-tasks-google-calendar.html) menyediakan blok waktu untuk mengerjakan tugas. Usulan untuk TaskFlow menghubungkan tujuan, jadwal, pelaksanaan, evaluasi dan penyesuaian sambil menjaga aplikasi tetap ringan, privat dan minim distraksi.
+
+### Konsep Plan
+
+| Contoh Plan | Isi |
+|---|---|
+| Semester 5 | Jadwal kuliah, tugas pemrograman, presentasi kelompok, persiapan UAS |
+| Pengembangan TaskFlow | Analisis, desain, implementasi, pengujian, persiapan rilis |
+| Liburan ke Bali | Tiket, penginapan, daftar barang, agenda perjalanan |
+| Hidup Sehat | Olahraga, pola makan, evaluasi mingguan |
+
+- **Identitas dan target** — Nama, deskripsi tujuan, ikon, warna, tanggal mulai, target selesai opsional dan catatan. Kandidat status meliputi Aktif, Dijeda, Selesai dan Diarsipkan.
+- **Pengelompokan** — Satu tugas atau kegiatan boleh memiliki satu Plan utama dan satu bagian opsional (Section). Tugas mandiri tetap didukung. Tag tetap bisa banyak dan berlaku lintas Plan. Misalnya, tugas desain login dalam Plan Pengembangan TaskFlow bisa bertag Programming dan UI/UX.
+- **Progres** — Usulan awal memakai jumlah tugas selesai dibagi jumlah tugas yang dihitung, dikali 100%. Tiga dari lima tugas berarti 60%. Aturan Plan kosong, subtugas, kegiatan, pembatalan dan pengulangan masih perlu ditetapkan.
+- **Daftar Plan** — Pencarian, tombol tambah, filter status dan kartu berisi ikon, nama, progres, jumlah tugas selesai serta tanggal target.
+- **Detail Plan** — Ringkasan, Jadwal dan Catatan. Bagian seperti Persiapan, Pengembangan dan Pengujian dapat dilipat, masing-masing dengan jumlah tugas selesai. Sediakan aksi tambah tugas atau kegiatan langsung dari Plan.
+
+Usulan navigasi bawah memuat **Hari Ini → Kalender → Plan → Tugas → Activity**. Pengaturan tetap di ikon roda gigi. Uji keterbacaan kelima label dan area sentuh pada Small Phone 360 dp sebelum menetapkan desain.
+
+| Layar | Integrasi yang diusulkan |
+|---|---|
+| Hari Ini | Tampilkan agenda dari seluruh Plan dan item mandiri yang relevan hari ini. |
+| Kalender | Tampilkan jadwal dengan nama dan warna Plan. |
+| Plan | Kelola tujuan, bagian, tugas, kegiatan, catatan dan progres. |
+| Tugas | Tambahkan filter Plan bersama pencarian, prioritas, status dan tag. |
+| Activity | Tinjau statistik dan perkembangan per Plan. |
+| Pengingat | Sertakan nama Plan jika ada. |
+
+Semua layar merujuk ke item yang sama. Memindahkan waktu pengerjaan tetap mempertahankan tenggat asli sesuai [aturan jadwal](docs/RANCANGAN_FITUR_JADWAL.md).
+
+### Apakah Plan membutuhkan internet?
+
+**Plan pribadi dapat berjalan sepenuhnya offline** dengan Room, tanpa akun, server atau API AI. Pembuatan Plan, pengelompokan, target, progres, pengingat, statistik, templat dan pencadangan lokal dapat diproses di perangkat.
+
+| Bentuk penggunaan | Koneksi dan konsekuensi |
+|---|---|
+| Personal Plan | Seluruh perubahan tersimpan di perangkat. Perlu cadangan untuk pemulihan saat perangkat hilang atau diganti. |
+| Shared Plan | Ekspor salinan berkas, misalnya `Project.taskflow`, lalu impor di perangkat lain. USB, Bluetooth atau Quick Share dapat digunakan secara lokal. Pengiriman lewat WhatsApp menggunakan internet. Perubahan pada salinan tidak tersinkron otomatis. |
+| Collaborative Plan | Undangan akun, pembagian pekerjaan jarak jauh, tautan publik dan sinkronisasi cloud membutuhkan layanan daring. Penyuntingan offline tetap memungkinkan jika ada mekanisme sinkronisasi dan penyelesaian konflik saat tersambung kembali. |
+
+**Saran arsitektur awal** — UI Compose → ViewModel → Repository → Room. Pertahankan Room sebagai sumber data lokal. Sinkronisasi dapat ditambahkan lewat Repository bila dibutuhkan. Pendekatan ini menghindari biaya server dan pengelolaan akun pada tahap pribadi.
+
+Sketsa data berikut masih perlu dicocokkan dengan skema aktual.
+
+- `Plan` menyimpan ID, nama, deskripsi, ikon, warna, tanggal mulai, target selesai dan status.
+- `Section` menyimpan ID, referensi Plan, nama dan urutan.
+- Tugas dan kegiatan menyimpan referensi opsional `planId` dan `sectionId`. Bagian yang dipilih harus milik Plan yang sama. Data lama tetap valid tanpa kedua referensi. Hitung progres dari status item agar tidak menyimpan salinan yang bisa berbeda.
+
+### Rekomendasi fitur dan urutan pengembangan
+
+Prioritas dan kompleksitas berikut merupakan perkiraan awal. Lima fitur yang diusulkan sebagai inti pengalaman pengguna ialah Plan, Daily Focus, Smart Scheduling, Smart Reschedule dan pelacakan progres.
+
+| Prioritas | Fitur | Kegunaan dan batas awal | Kompleksitas |
+|---|---|---|---|
+| P0 | Stabilitas pengingat | Verifikasi layar mati, izin, pembatasan daya, reboot dan pembaruan aplikasi pada perangkat fisik. | Sedang |
+| P1 | Plan dan Goal Tracking | Kelompokkan pekerjaan per tujuan dan pantau progres per bagian serta keseluruhan. | Sedang–tinggi |
+| P1 | Backup & Restore | Ekspor dan impor lokal, pilih lokasi, validasi sebelum pemulihan dan pertahankan relasi. Pertimbangkan enkripsi opsional. | Sedang |
+| P1 | Recurring Schedule | Harian, mingguan, bulanan, tahunan atau kustom. Bedakan satu kejadian, kejadian berikutnya dan seluruh rangkaian. | Tinggi |
+| P1 | Kalender mingguan dan snooze | Lihat beban sepekan. Tunda notifikasi tanpa memindahkan jadwal atau tenggat. | Sedang |
+| P2 | Daily Focus | Pilih hingga tiga tugas utama lintas Plan di Hari Ini. Sarankan berdasarkan prioritas dan tenggat. | Rendah |
+| P2 | Quick Capture | Catat lewat widget, pintasan, menu Bagikan atau tombol cepat. Tampung di Inbox. Konfirmasikan hasil pengenalan tanggal lokal seperti “besok jam 15.00”. | Sedang |
+| P2 | Smart Reschedule | Pilih beberapa tugas terlewat, pindah ke hari ini, tanggal lain atau waktu kosong. Pertahankan tenggat. | Sedang |
+| P2 | Plan Template | Duplikasi Plan atau gunakan templat semester, pengembangan aplikasi, perjalanan, ujian, freelance dan belajar keterampilan. | Sedang |
+| P3 | Smart Scheduling | Cari slot sesuai estimasi durasi, tenggat, jam aktif, istirahat, prioritas dan bentrok. Tawarkan pilihan untuk dikonfirmasi. Algoritma lokal cukup untuk versi awal. | Tinggi |
+| P3 | Time Blocking | Bagi satu tugas ke beberapa sesi dengan satu tenggat, misalnya laporan enam jam dikerjakan dalam tiga sesi dua jam. | Tinggi |
+| P3 | Focus Timer | Pomodoro 25/5, sesi 50/10 atau durasi kustom. Simpan waktu aktual per tugas dan Plan di Activity. | Sedang |
+| P4 | Habit Tracker | Target harian, mingguan atau kuantitatif, kalender konsistensi dan rentetan hari berhasil. Ukur kebiasaan terpisah dari jadwal berulang. | Tinggi |
+| P4 | Weekly Review | Ringkas hasil, penundaan, pembatalan, waktu fokus dan perubahan progres per Plan dibanding pekan lalu. Siapkan pekan berikutnya. | Sedang |
+| P5 | Sinkronisasi dan kolaborasi | Pertimbangkan akses lintas perangkat, anggota, penugasan dan progres bersama jika ada kebutuhan nyata. | Sangat tinggi |
+
+### Kandidat versi dan tindak lanjut
+
+| Versi usulan | Cakupan |
+|---|---|
+| v1.0.4 | Stabilkan pengingat dan verifikasi perubahan lokal setelah v1.0.3. |
+| v1.1.0 | Plan, Section, progres dan integrasi antarlayar. |
+| v1.1.1 | Backup & Restore. |
+| v1.2.0 | Jadwal berulang, kalender mingguan dan tunda pengingat. |
+| v1.3.0 | Daily Focus, Quick Capture, Smart Reschedule dan Plan Template. |
+| v1.4.0 | Smart Scheduling dan Time Blocking untuk beberapa sesi. |
+| v1.5.0 | Focus Timer dan peningkatan Activity. |
+| v1.6.0 | Habit Tracker dan Weekly Review. |
+| v2.0.0 | Sinkronisasi lintas perangkat jika dibutuhkan. Kolaborasi belum memiliki target versi. |
+
+- [x] Tentukan apakah versi pertama cukup dengan Plan pribadi, perlu berbagi salinan, atau harus mendukung kolaborasi jarak jauh.
+- [x] Sepakati aturan progres, status, pengarsipan, penghapusan Plan dan dampaknya pada item serta pengingat.
+- [x] Susun spesifikasi, alur pengguna, rancangan layar, relasi data, migrasi Room dan skenario uji sebelum implementasi. Pastikan tugas lama tetap dapat diakses tanpa Plan.
+
+## Pembersihan kode lama, audit bug, dan fitur Plan · 29 Desember 2026
+
+### 1. Pembersihan artefak & UI generasi lama
+
+- Menghapus berkas sementara untracked (`+3+3`, `tmp_order.py`, folder `home/`), menambahkan `.vscode/` ke `.gitignore`.
+- Menghapus 23 berkas UI generasi lama (`ui/home/`, `ui/form/`, `ui/detail/`, `ui/event/`, `ui/activity/`, `ui/component/`, `Routes.kt`, `SettingScreen.kt`), 14 berkas tes khusus layar lama (8 unit test + 6 androidTest), serta 32 string usang di `strings.xml`.
+
+### 2. Audit & perbaikan bug sistem
+
+- **Pengingat & alarm:** `PlannerViewModel.reconcileWith()` tidak lagi melewati pembatalan ketika `changedId != null` saat cache `scheduled` belum terisi; `ReminderAlarms.update()` kini memanggil `existing.cancel()` setelah `manager.cancel(existing)`; `ReminderRestoreReceiver` menangani pencabutan izin alarm presisi serta `TIME_SET` / `TIMEZONE_CHANGED` (dengan `ExistingWorkPolicy.REPLACE` di `Dispatchers.IO`); `ReminderNotifications.access()` memeriksa `POST_NOTIFICATIONS` pada Android 13+.
+- **Editor & jadwal:** ketuk ulang chip "Tugas" tidak lagi menghapus tenggat; `shiftCustomReminder()` hanya menggeser pengingat khusus jika jenis jangkar waktu yang sama berubah; `Draft.hasUnsavedChanges()` mencegah dialog "Buang perubahan?" palsu saat membuka form dari `+ Jeda`; `TaskEntity.toDomain()` membersihkan spasi/elemen kosong tag CSV; `agenda()` menjaga `daily` dan `sessions` saling eksklusif serta memeriksa `endAt != null`; tampilan kalender memakai `instant("12:00")` untuk keamanan DST tengah malam; parsing jam `PlannerTimeDialog` memakai `toIntOrNull()?.coerceIn(...)`.
+- **Navigasi & interaksi:** deep link notifikasi ke `detail/{id}` memakai `launchSingleTop = true`; klik cepat checkbox tugas/subtugas diantrekan melalui `PlannerViewModel.enqueue()` (`Mutex`) agar tidak hilang diam-diam.
+
+### 3. Implementasi fitur Plan & Section (Personal & Kolaborasi)
+
+- **Room 9 & data (`docs/DATA_MODEL.md`):** tabel `plans` dan `plan_sections` (`ON DELETE CASCADE`) serta kolom nullable `planId`, `sectionId`, `assignee` pada `tasks` melalui migrasi non-destruktif v8 → v9 (`TaskDatabase.kt`). Hapus Plan (`deletePlanDetachingTasks`) melepaskan item agar tetap tersimpan sebagai tugas mandiri.
+- **Jenis Plan:** mendukung **Personal** (lokal di perangkat) dan **Kolaborasi** (daftar anggota, penanggung jawab `assignee` per item, serta beban aktif per anggota).
+- **Berbagi berkas `.taskflow`:** codec JSON murni Kotlin tanpa dependensi baru (`PlanTransferCodec.kt`) + `FileProvider` + Android Share Sheet / SAF (`PlanTransfer.kt`) untuk ekspor, simpan berkas, dan impor salinan Plan beserta bagian, item, dan subtugas dengan dialog pratinjau.
+- **Layar & navigasi 5 tab (Small Phone 360 dp):** `PlanListScreen.kt`, `PlanDetailScreen.kt` (Ringkasan, Jadwal dengan bagian dapat dilipat, Catatan), `PlanEditorScreen.kt`, serta 5 tab bawah (`Hari Ini`, `Kalender`, `Plan`, `Tugas`, `Activity`) dengan tombol `+` pindah ke FAB kanan bawah.
+- **Integrasi antarlayar:** lencana Plan & `@assignee` pada Hari Ini/Kalender/Tugas/Activity, pemilih Plan/Bagian/Penanggung jawab di `Editor.kt`, tautan Plan di `Detail.kt`, filter Plan di Tugas dan Activity, panel **Perkembangan Plan** di Activity, serta nama Plan pada teks notifikasi pengingat (`ReminderNotifications.kt`).
+- **Aturan progres:** `completed / (active + completed)` mengabaikan item `Cancelled`.
+
+### 4. Notifikasi pembaruan aplikasi di Pengaturan (online-only)
+
+- Menambahkan `AppUpdateChecker.kt` (HTTPS GET ke GitHub Releases `zerone19/taskflow-android`, validasi URL tepercaya `https://github.com/zerone19/taskflow-android/`, tanpa dependensi baru, batas respons 512 KB, mengabaikan draf/prarilis) serta izin `INTERNET` dan `ACCESS_NETWORK_STATE` di `AndroidManifest.xml`.
+- Menambahkan `UpdateSettings.kt` (`rememberIsOnline()` via `ConnectivityManager.NetworkCallback` dan `UpdateSettingsPanel`) di layar Pengaturan serta titik badge indikator pada ikon Pengaturan di `TaskFlowNavHost.kt` saat online dan pembaruan tersedia. Saat offline, tidak ada permintaan jaringan yang dijalankan.
+
+### 5. Local Account (ID 8 digit) & Collaboration Room Plan (Room 10)
+
+- **Identitas lokal (`LocalAccount.kt`, `LocalAccountPreferences.kt`):** ID unik 8 digit acak (`SecureRandom`) tersimpan lokal di DataStore `local_account_prefs`, lengkap dengan nama tampilan, peran opsional, warna avatar, dan tombol **Salin ID** di Pengaturan (`AccountSettings.kt`).
+- **Room 10 & migrasi (`docs/DATA_MODEL.md`, `TaskDatabase.kt`):** migrasi non-destruktif v9 → v10 menambah `roomCode` (Invite ID 8 digit) dan `ownerAccountId` pada `plans`, serta tabel `room_messages` (`ON DELETE CASCADE`) dengan status `LOCAL_ONLY`/`PENDING_SYNC`/`SYNCED`.
+- **Siap sambung cloud (`RoomSyncTransport.kt`):** abstraksi transport lokal (`LocalRoomSyncTransport`) sehingga Supabase/Firebase dapat dihubungkan nanti tanpa mengubah UI.
+- **UI & alur (`RoomPlanPanel.kt`, `PlanListScreen.kt`, `PlanEditorScreen.kt`, `PlanDetailScreen.kt`):** tab **Room** khusus Collaboration Plan dengan salin Invite ID, undang anggota via ID 8 digit, gelembung chat + log sistem, serta tombol **Gabung Room (ID)** di tab Plan. Codec `.taskflow` diperbarui untuk membawa `roomCode`, `ownerAccountId`, dan `roomMessages` secara opsional sambil tetap kompatibel dengan berkas v1 lama.
+
+### 6. Integrasi database Room Plan ke Cloudflare Workers + D1
+
+- **Backend siap deploy (`cloudflare-worker/`):** `package.json`, `wrangler.toml`, `schema.sql` (`accounts`, `rooms`, `room_members`, `room_messages`), `src/index.js` (tanpa dependensi runtime npm, query D1 parameterized, batas body 64 KB, pesan maks. 2.000 karakter, verifikasi SHA-256 `X-Account-Token` per perangkat), dan `README.md`.
+- **Transport Android (`CloudflareRoomSyncTransport.kt`, `RoomSyncTransport.kt`, `AppContainer.kt`):** memakai `HttpURLConnection` + `MiniJson` (HTTPS-only via `normalizeBaseUrl`), tanpa dependensi baru, dengan fallback mulus ke mode lokal (`PENDING_SYNC` / `LOCAL_ONLY`) saat offline atau URL belum diatur.
+- **Konfigurasi & anti-spoofing:** `authToken` 64 hex karakter dienkripsi AES-256-GCM via Android Keystore (`DeviceSecretCipher.kt`) di `LocalAccountPreferences.kt`, `BuildConfig.CLOUDFLARE_ROOM_API_URL` disuntikkan dari `local.properties` / secret CI (default kosong, disembunyikan dari UI).
+- **Sinkronisasi live di Room Plan (`TaskFlowNavHost.kt`, `RoomPlanPanel.kt`):** polling otomatis setiap 5 detik saat tab Room dibuka dan online (dengan deduplikasi pesan), plus tombol **Sinkronkan** manual dan penggabungan anggota/Room dari Cloudflare via Invite ID 8 digit.
+
+### 7. Penyembunyian URL server & pengerasan keamanan (MASVS-STORAGE / MASVS-NETWORK)
+
+- Menghapus seluruh bagian UI server Room dari `AccountSettings.kt` dan mengganti label status menjadi copy netral (`"Sinkronisasi online · Aktif"` / `"Mode lokal"`).
+- Mengenkripsi `auth_token` di DataStore dengan Android Keystore AES-256-GCM (`DeviceSecretCipher.kt`), memigrasikan token plaintext lama, dan menghapus sisa preferensi URL server lokal saat inisialisasi.
+- Menambahkan `network_security_config.xml` (TLS-only, `cleartextTrafficPermitted="false"`, hanya system CA) serta `backup_rules.xml` & `data_extraction_rules.xml` (mengecualikan `datastore/local_account_prefs.preferences_pb` dan `sharedpref/taskflow_settings.xml` dari backup/transfer).
+- Membersihkan URL Worker live, `database_id`, dan `Version ID` dari file yang dilacak Git (`wrangler.toml`, `README.md`, `progress.md`), memindahkan konfigurasi deploy ke `wrangler.local.toml` (gitignored), dan mendukung secret CI `CLOUDFLARE_ROOM_API_URL` di `.github/workflows/release-apk.yml`.
+
+### Verifikasi nyata
+
+- **Leak scan (file non-ignored):** `LEAK SCAN CLEAN: 0 MATCHES` (nol kemunculan subdomain Worker, `database_id`, `Version ID`, maupun teks `"Cloudflare Room Server"`).
+- `node --check cloudflare-worker/src/index.js` → `WORKER JS OK`.
+- Perintah (pasca pengerasan keamanan): `.\gradlew.bat --offline --max-workers=2 testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest`
+- **Build:** `BUILD SUCCESSFUL` (1m 58s, **0 warning compiler Kotlin**, APK debug & APK androidTest terbentuk).
+- **Unit test:** **50/50 lulus** (13 kelas: termasuk `CloudflareRoomSyncTransportTest`, `LocalAccountTest`, `PlanTransferCodecTest`, `AppUpdateCheckerTest`, `EditorDraftTest`, `PlannerViewModelTest`, `PlanStatsTest`, serta regression test di `DefaultTaskRepositoryTest` dan `ScheduleTest`).
+- **Lint:** **0 error**, 46 peringatan (42 `GradleDependency`, 3 `AndroidGradlePluginVersion`, 1 `UnusedResources` untuk `ic_taskflow_logo.xml`; **nol** peringatan baru dari berkas keamanan/manifest).
+- **Catatan keamanan (MASVS):** batas keamanan utama tetap di sisi server (verifikasi SHA-256 `X-Account-Token`, cek keanggotaan `room_members`, dan query D1 parameterized) karena endpoint di APK klien secara teknis tetap dapat diinspeksi lewat dekompilasi. Pertimbangkan migrasi ke custom domain sebelum rilis publik luas.
+- **Belum diverifikasi:** uji end-to-end dua perangkat pada Room Plan serta uji perangkat fisik Infinix GT 30 5G (layar mati/Doze, izin alarm presisi, dan pembatasan daya XOS).
+- **Deploy backend live (29 Des 2026):** database D1 `taskflow-rooms` (region APAC / colo SIN, 4 tabel) dan Worker `taskflow-room-api` sudah aktif; `GET /health` merespons `{"ok":true,"service":"taskflow-room-api"}`. URL dan `database_id` asli hanya disimpan di file lokal yang di-ignore Git (`local.properties` dan `cloudflare-worker/wrangler.local.toml`).
+
+## Verifikasi emulator `Small_Phone` (360×640 dp) · 30 Desember 2026
+
+- **Lingkungan:** AVD `Small_Phone` (720×1280 @ 320 dpi, API 37.2 Google Play x86_64), animasi sistem dimatikan (`window/transition/animator_duration_scale = 0`).
+- **Perbaikan tes UI untuk `LazyColumn` dan layar 360×640 dp (tanpa perubahan kode produksi):**
+  - `PlanFlowTest.kt` — ganti `performScrollTo()` ke `hasScrollToNodeAction().performScrollToNode(...)` untuk `Hapus Plan`, `+ Undang via ID`, `Tulis pesan ke Room Plan…`, dan `Halo tim!`; persempit selector filter `Kolaborasi` dengan `isSelectable()` dan item dropdown `Semester 5` dengan `hasAnyAncestor(isPopup())`; tutup soft keyboard (`Espresso.closeSoftKeyboard()`), scroll ke `Kirim pesan` (`assertIsEnabled()`), dan tunggu penyimpanan pesan ke-2 sebelum asersi.
+  - `PlannerDesignTest.kt` — ganti `performScrollTo()` ke `hasScrollToNodeAction().performScrollToNode(...)` untuk `Tinjau prototipe`.
+- **Hasil `connectedDebugAndroidTest` (`.\gradlew.bat --max-workers=1 connectedDebugAndroidTest`):** **BUILD SUCCESSFUL** — **37/37 tes aktif lulus** (0 gagal; 6 tes worker `BackgroundProbeTest`, `BlockedChannelTest`, `ReminderAccessTest`, dan 3 tes `ReminderDeliveryTest` berstatus *skipped* karena memerlukan argumen runner khusus). Cakupan lulus meliputi 8 tes migrasi Room (termasuk v8→v9 dan v9→v10), `RetiredCredentialsTest`, `TaskMutationTest`, `HomeNavigationTest`, `PlanFlowTest` (3/3), `PlannerDesignTest`, `PlannerFlowTest` (9/9), `ScheduleActivityTest` (3/3), `ThemeSelectionTest`, dan `UpdateSettingsTest` (2/2).
+  - Catatan: flag `--offline` tidak dapat dipakai untuk `connectedDebugAndroidTest` karena `com.android.tools.utp:android-test-plugin-host-additional-test-output:31.9.1` belum tersedia di cache offline lokal.
+- **Verifikasi visual APK debug (`app-debug.apk`) & logcat:**
+  - `Hari Ini`, `Kalender`, `Plan`, `Tugas`, `Activity`, dan `Pengaturan` terpasang dan terbuka normal; `logcat -d -s AndroidRuntime:E` bersih (0 crash / FATAL).
+  - Kelima label tab bawah (`Hari Ini`, `Kalender`, `Plan`, `Tugas`, `Activity`) terbaca penuh dan rapi pada lebar 360 dp tanpa terpotong atau bertumpuk.
+  - Layar `Pengaturan` menampilkan kartu **Pembaruan aplikasi** (`Online`, `v1.0.3`), **Akun lokal** (`ID 8 digit`), **Izin & pengingat**, dan **Tema aplikasi** tanpa membocorkan URL/konfigurasi server Room.
+  - Catatan kosmetik minor (non-blocking): pada layar `Plan` kosong, ujung kanan baris teks deskripsi empty state berdekatan dengan tepi kiri FAB `+`; pada `Kalender`, ikon empty state di bawah berada tepat di area batas gulir.
+- **Belum selesai / tahap berikutnya:** uji perangkat fisik Infinix GT 30 5G, uji E2E dua perangkat pada Room Plan, serta perapian commit Git dan persiapan rilis pasca `v1.0.3`.
