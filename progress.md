@@ -2,7 +2,7 @@
 
 > Status update sebagai **Arona Arcanova**, AI agent yang sedang melalui evaluasi pengembangan Android.
 > Dokumen ini dilanjutkan per checkpoint evaluasi (TEST 01–TEST 17) dan mencatat hasil nyata — bukan harapan.
-> Pembaruan terakhir: **2026-12-29**.
+> Pembaruan terakhir: **2026-12-30**.
 
 ---
 
@@ -14,9 +14,9 @@
 - **Repo GitHub**: https://github.com/zerone19/taskflow-android (PUBLIC, terpush & terverifikasi)
 - **Release v1.0.0**: ✅ LIVE — APK (unsigned) + AAB ter-upload sebagai release asset (lihat bagian Release di bawah)
 - **Release v1.0.1**: ✅ LIVE — APK + AAB (logo update)
-- **Status rilis terkini** — [TaskFlow v1.0.3](https://github.com/zerone19/taskflow-android/releases/tag/v1.0.3), versionCode 3. APK dan AAB bertanda tangan sudah tersedia untuk publik.
+- **Status rilis terkini** — [TaskFlow v1.1.0](https://github.com/zerone19/taskflow-android/releases/tag/v1.1.0), versionCode 4 (dipersiapkan untuk publikasi via GitHub Actions). Rilis sebelumnya: `v1.0.3` (`versionCode 3`).
 - **Fitur sebelum migrasi**: task CRUD + filter/sort/search, subtask, expiry auto-delete, bottom nav 5 tab (TASK / DATE / ACTIVITY / AI CHAT / SETTING), reminder notifikasi dengan deep link, Gemini chat dengan API key terenkripsi (Android Keystore), DATE kalender bulanan + daftar event sebulan.
-- **Perbaikan terbaru** — [Catatan versi 1.0.3](releases/RELEASE_NOTES_v1.0.3.md).
+- **Perbaikan terbaru** — [Catatan versi 1.1.0](releases/RELEASE_NOTES_v1.1.0.md).
 - **Prinsip**: Understand → Inspect → Plan → Implement → Build → Test → Verify → Report
 - **Laporan akhir**: `docs/TEST_11_FINAL_REPORT.md`
 - **TEST 10**: `docs/TEST_10_DESTRUCTIVE_DISCIPLINE.md`
@@ -1883,3 +1883,61 @@ Prioritas dan kompleksitas berikut merupakan perkiraan awal. Lima fitur yang diu
   - Layar `Pengaturan` menampilkan kartu **Pembaruan aplikasi** (`Online`, `v1.0.3`), **Akun lokal** (`ID 8 digit`), **Izin & pengingat**, dan **Tema aplikasi** tanpa membocorkan URL/konfigurasi server Room.
   - Catatan kosmetik minor (non-blocking): pada layar `Plan` kosong, ujung kanan baris teks deskripsi empty state berdekatan dengan tepi kiri FAB `+`; pada `Kalender`, ikon empty state di bawah berada tepat di area batas gulir.
 - **Belum selesai / tahap berikutnya:** uji perangkat fisik Infinix GT 30 5G, uji E2E dua perangkat pada Room Plan, serta perapian commit Git dan persiapan rilis pasca `v1.0.3`.
+
+## Perbaikan bug & polish fitur existing · 30 Desember 2026
+
+- **`TaskFlowNavHost.kt`:**
+  - Tombol *Coba lagi* saat gagal memuat data kini memanggil `model.observe(taskRepository, planRepository)` (sebelumnya `planRepository` tidak diteruskan sehingga daftar Plan dan Section hilang setelah retry).
+  - `syncRoomNow(manual: Boolean = false)` dilengkapi guard `if (roomSyncing) return` agar polling 5 detik dan tombol manual tidak tumpang tindih, membaca `planRepository.getPlanById()` terbaru agar penggabungan anggota tidak menimpa perubahan lokal terbaru, serta menampilkan snackbar saat sinkronisasi manual gagal.
+- **`PlanDetailScreen.kt` & `RoomPlanPanel.kt`:**
+  - Menambahkan `LazyListState` dan auto-scroll halus saat pesan baru masuk di tab `Room`.
+  - Menambahkan `ImeAction.Send` + `KeyboardActions(onSend = ...)` pada kolom input pesan Room.
+- **`PlanListScreen.kt` & `PlannerDesign.kt`:**
+  - Tombol `Gabung Room (ID)` dan `Impor .taskflow` ditata sejajar satu baris (`weight(1f)`) tanpa elipsis pada lebar 360 dp; jarak header dan tombol dropdown `Aktif` dirapatkan.
+  - `EmptyPlanner` kini memusatkan judul dan hint dengan padding `horizontal = 24.dp, vertical = 16.dp`; hint tab `Plan` diringkas menjadi `"Ketuk + untuk membuat Plan baru."` sehingga tidak bersentuhan dengan FAB `+` di 360×640 dp.
+- **Verifikasi nyata:**
+  - `.\gradlew.bat --offline --max-workers=2 testDebugUnitTest lintDebug assembleDebug` → **BUILD SUCCESSFUL**, **50/50 unit test lulus** (13 kelas), **0 lint error** (1 peringatan offline), **0 warning compiler Kotlin**.
+  - `connectedDebugAndroidTest` pada `Small_Phone`: **5/5 tes terdampak lulus** (`PlanFlowTest` 3/3, `PlannerDesignTest`, `HomeNavigationTest`) setelah perubahan `TaskFlowNavHost`, `EmptyPlanner`, `PlanDetailScreen`, dan `RoomPlanPanel`, dan **`PlanFlowTest` 3/3 lulus** setelah perapian 1 baris tombol `PlanListScreen`.
+  - Verifikasi visual ulang di `Small_Phone` (360×640 dp): `Kalender` menampilkan ikon empty state utuh di atas bilah bawah; `Plan` menampilkan tombol `Gabung Room (ID)` dan `Impor .taskflow` sejajar 1 baris tanpa elipsis, serta empty state sepenuhnya bebas dari FAB `+`.
+- **Status Git:** 6 commit lokal sebelumnya (`adb8578`..`513a679`) sudah rapi di `main` (*ahead* 6 dari `origin/main`); perubahan perbaikan 30 Desember 2026 ini masih di working tree (belum di-commit).
+
+## Mode alert: Mode notifikasi biasa vs Mode alarm keras · 30 Desember 2026
+
+- **Model & Room v11 (`Task.kt`, `TaskEntity.kt`, `TaskDatabase.kt`, `PlanTransferCodec.kt`, `docs/DATA_MODEL.md`):**
+  - Menambahkan enum `ReminderType` (`NOTIFICATION` = "Mode notifikasi biasa", `LOUD_ALARM` = "Mode alarm keras") dengan default `NOTIFICATION`.
+  - Migrasi non-destruktif Room v10 → v11 menambahkan `tasks.reminderType TEXT NOT NULL DEFAULT 'NOTIFICATION'` tanpa mengubah data lama.
+  - Berkas `.taskflow` ikut membawa `reminderType` secara opsional (berkas lama tetap terbaca sebagai `NOTIFICATION`).
+- **Kanal notifikasi & alarm keras (`ReminderWorker.kt`, `ReminderNotifications.kt`, `strings.xml`, `AndroidManifest.xml`):**
+  - `NOTIFICATION` tetap memakai `reminder_channel` (suara notifikasi standar, `CATEGORY_REMINDER`, `setOnlyAlertOnce(true)`).
+  - `LOUD_ALARM` memakai kanal terpisah `reminder_loud_alarm_channel` (`USAGE_ALARM` + `RingtoneManager.TYPE_ALARM`, pola getar kuat, `IMPORTANCE_HIGH`, `VISIBILITY_PUBLIC`, `setBypassDnd(true)`), `PRIORITY_MAX`, `CATEGORY_ALARM`, `Notification.FLAG_INSISTENT`, serta tombol aksi **"Matikan alarm"** (`ReminderDismissReceiver`).
+  - Menambahkan izin `VIBRATE` dan pendaftaran `ReminderDismissReceiver` (`exported="false"`) di manifest.
+- **UI (`Editor.kt`, `Detail.kt`):**
+  - Di formulir **Tambah / Edit jadwal** — baik untuk **Tugas** maupun **Kegiatan** — bagian **Mode alert** selalu tampil di dalam panel **Pengingat** (bahkan sebelum waktu pengingat dipilih) dengan pilihan **Mode notifikasi biasa** dan **Mode alarm keras** serta keterangan kontekstual.
+  - Layar **Detail** menampilkan mode alert di samping waktu pengingat.
+- **Verifikasi nyata:**
+  - `.\gradlew.bat --offline --max-workers=2 testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL**, **53/53 unit test lulus** (14 kelas, termasuk `ReminderTypeTest` & round-trip `PlanTransferCodecTest`), **0 lint error** (1 peringatan offline), **0 warning compiler Kotlin**.
+  - `connectedDebugAndroidTest` pada `Small_Phone`:
+    - `TaskDatabaseMigrationTest` (termasuk `upgradeV10`): lulus penuh pada run sebelumnya (19/19 bersama `PlannerFlowTest`).
+    - `PlannerFlowTest` (termasuk `createTaskWithLoudAlarmReminder` dan `createEventWithLoudAlarmReminder` setelah label diperbarui ke **Mode alert / Mode alarm keras**): 10/11 lulus pada run penuh (`createEventWithLoudAlarmReminder` sempat gagal race `runOnIdle` sebelum penulisan selesai), lalu setelah ditambah `waitUntil`, `createEventWithLoudAlarmReminder` lulus 1/1.
+  - Verifikasi visual menu **Tambah** pada `Small_Phone` (360×640 dp): seksi **Mode alert** dengan chip **Mode notifikasi biasa** dan **Mode alarm keras** tampil utuh dan rapi saat pengingat masih `Mati`.
+  - **Belum diverifikasi di perangkat fisik:** bunyi alarm berulang (`FLAG_INSISTENT`), getar kuat, bypass DND, dan tombol **Matikan alarm** di Android fisik.
+
+## `Cancelled` otomatis saat melewati batas waktu · 30 Desember 2026
+
+- **Aturan (`Schedule.kt`, `PlannerViewModel.kt`, `TaskFlowNavHost.kt`):**
+  - Menambahkan `Task.autoCancelAt()` dengan prioritas: tenggat (`deadline()`) jika ada, lalu `endAt` untuk sesi berjam, atau akhir hari (`23:59:59.999`) dari `planDay` untuk jadwal sepanjang hari. Tugas tanpa jadwal dan tanpa tenggat tidak pernah ter-cancel otomatis.
+  - Item aktif (`!completed && !cancelled`) yang melewati `autoCancelAt()` otomatis diubah menjadi `cancelled = true` dan disimpan ke Room melalui `PlannerViewModel.autoCancelExpired()`. Item yang sudah selesai (`completed = true`) tidak pernah ter-cancel otomatis.
+  - Pengaktifan kembali aman: mengetuk **Aktifkan kembali** di `Detail` untuk item yang batas waktunya sudah lewat mengarahkan ke `Editor` dengan snackbar untuk memindahkan jadwal/tenggat ke masa depan. Saat menyimpan dari `Editor`, memindahkan batas waktu item `cancelled` ke waktu mendatang (atau melepasnya) otomatis mengembalikan `cancelled = false`.
+- **Verifikasi nyata:**
+  - `.\gradlew.bat --offline --max-workers=2 testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL**, **55/55 unit test lulus** (14 kelas, termasuk tes baru di `ScheduleTest` dan `PlannerViewModelTest`), **0 lint error** (1 peringatan offline), **0 warning compiler Kotlin**.
+  - `connectedDebugAndroidTest` pada `Small_Phone` (`ScheduleActivityTest`, `PlannerDesignTest`, `PlannerFlowTest`): 15/16 lulus pada run pertama (termasuk tes baru `pastDeadlineTaskAutomaticallyBecomesCancelled`). Satu tes lama (`PlannerFlowTest.conflictingSessionNeedsApproval`) gagal karena memakai `Rapat` pukul `09:30–10:00` hari ini yang kini otomatis `Cancelled` saat dijalankan sore hari; data uji dipindahkan ke besok dan lulus **1/1** pada run ulang.
+
+
+## Audit kestabilan & keamanan sebelum rilis v1.1.0 · 30 Desember 2026
+
+- **Hasil pemeriksaan:** enkripsi token AES-256-GCM Android Keystore (`DeviceSecretCipher`), pengecualian backup/transfer DataStore & SharedPreferences, `network_security_config.xml` TLS-only, semua receiver & `FileProvider` `exported="false"`, query D1 parameterized, verifikasi SHA-256 `X-Account-Token` + `timingSafeEqual`, batas respons 512 KB / body 64 KB, dan nol log nilai sensitif.
+- **Perbaikan yang diterapkan:**
+  - `CloudflareRoomSyncTransport.kt` — menetapkan `instanceFollowRedirects = false` agar header `X-Account-Token` tidak pernah diteruskan melalui HTTP redirect.
+  - `cloudflare-worker/src/index.js` — menetralkan pesan error `404` menjadi `"Room Plan tidak ditemukan."` tanpa menyebut penyedia backend.
+  - `Editor.kt` & `PlannerList.kt` — mengganti `!!` (`dueDate!!`, `startAt!!`, `endAt!!`) menjadi akses null-safe.
+- **Versi rilis:** dinaikkan ke `versionName = "1.1.0"`, `versionCode = 4`, dengan catatan rilis di [RELEASE_NOTES_v1.1.0.md](releases/RELEASE_NOTES_v1.1.0.md).

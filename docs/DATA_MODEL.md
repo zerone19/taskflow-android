@@ -1,4 +1,4 @@
-# Penyimpanan jadwal · Room 10
+# Penyimpanan jadwal · Room 11
 
 Satu baris tasks mewakili satu tugas atau kegiatan. Sesi tugas melekat pada ID yang sama. subtasks.taskId tetap mengacu ke tasks.id dengan ON DELETE CASCADE. Hapus menyimpan snapshot induk dan anak untuk pemulihan transaksi.
 
@@ -33,3 +33,10 @@ Tambah tasks.cancelled INTEGER NOT NULL DEFAULT 0. Semua data lama, termasuk com
 - Buat tabel `room_messages` (`id`, `planId`, `senderAccountId`, `senderName`, `body`, `kind` [`CHAT`/`SYSTEM`], `syncState` [`LOCAL_ONLY`/`PENDING_SYNC`/`SYNCED`], `createdAt`) dengan `FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE` dan indeks `index_room_messages_planId`.
 - Identitas akun lokal (ID 8 digit acak via `SecureRandom`, nama tampilan, peran, warna avatar) disimpan terpisah di DataStore `local_account_prefs`.
 - Komunikasi Room Plan memakai abstraksi `RoomSyncTransport` (`LocalRoomSyncTransport` sebagai implementasi offline-first saat ini) agar backend Supabase/Firebase dapat disambungkan kemudian tanpa mengubah UI.
+
+## Migrasi 10 ke 11 · Jenis Pengingat
+
+- Tambah kolom `tasks.reminderType TEXT NOT NULL DEFAULT 'NOTIFICATION'` dengan nilai `NOTIFICATION` (**Notifikasi biasa**) atau `LOUD_ALARM` (**Alarm keras**).
+- Seluruh tugas dan kegiatan lama otomatis memakai `NOTIFICATION` tanpa mengubah waktu pengingat maupun flag `reminderSent`.
+- Nilai string tak dikenal saat pemetaan domain jatuh kembali secara aman ke `NOTIFICATION`.
+- Berkas `.taskflow` mengekspor `reminderType` secara opsional agar tetap kompatibel dengan berkas versi lama.
