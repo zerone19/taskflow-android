@@ -1,49 +1,7 @@
 <resources>
     <string name="app_name">TaskFlow</string>
 
-    <!-- Setting Screen -->
-    <string name="setting">Settings</string>
-    <string name="back">Back</string>
-    <string name="about_me_title">About Me</string>
-    <string name="about_me">Aplikasi Android native (task manager sederhana)
-dibuat dengan Kotlin + Jetpack Compose + Material 3.
-Arsitektur MVVM, Room, offline-first.</string>
-    <string name="notification_custom">Notification</string>
-    <string name="notification_preference">Notifications</string>
-    <string name="notification_hint">Notifikasi on/off</string>
-    <string name="permissions">Permissions</string>
-    <string name="post_notifications">POST_NOTIFICATIONS (Android 13+)</string>
-
-    <string name="contact_developer">Contact Developer</string>
-    <string name="email">Email</string>
-    <string name="support_email">ascjulzerone@gmail.com</string>
-    <string name="github">GitHub</string>
-    <string name="github_url">https://github.com/zerone19</string>
-    <string name="telegram">Telegram</string>
-    <string name="telegram_url">https://t.me/ascjulzerone</string>
-    <string name="contact_hint">(tap untuk buka)</string>
-    <string name="contact_clear">Clear contact</string>
-    <string name="version">Version</string>
-    <string name="copyright">© 2026 TaskFlow. All rights reserved.</string>
-    <string name="description">Aplikasi manajemen task sederhana</string>
-
     <!-- Reminder Worker -->
     <string name="reminder_channel_name">Pengingat TaskFlow</string>
     <string name="reminder_channel_description">Notifikasi untuk tugas dan kegiatan terjadwal</string>
-
-    <!-- Date Event Screen -->
-    <string name="event">Calendar</string>
-    <string name="add_event">Add Event</string>
-    <string name="events_in_month">Events in %1$s</string>
-    <string name="no_events_month">Belum ada event di bulan ini.</string>
-
-    <!-- Activity Screen -->
-    <string name="activity">Activity</string>
-    <string name="status_ongoing">Ongoing</string>
-    <string name="status_work">Working</string>
-    <string name="status_pending">Pending</string>
-    <string name="status_done">Done</string>
-    <string name="status_cancelled">Cancelled</string>
-    <!-- Used with status_* for chart count: e.g. "2 Ongoing" -->
-    <string name="number">%d</string>
 </resources>

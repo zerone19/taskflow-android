@@ -10,6 +10,7 @@ local.properties
 
 # IDE
 .idea/
+.vscode/
 *.iml
 .kotlin/
 
@@ -24,3 +25,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Cloudflare local config & cache (jangan commit database_id atau cache akun)
+cloudflare-worker/wrangler.local.toml
+cloudflare-worker/.dev.vars
+cloudflare-worker/.wrangler/
