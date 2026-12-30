@@ -1,6 +1,9 @@
 package com.taskflow.app.worker
 
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.core.net.toUri
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +20,32 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class ReminderDeliveryTest {
+    @Test fun standardModeRegistersAnIdleAlarmAsWellAsWork() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("testDelivery") == "true")
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        assertFalse(ReminderAlarms.available(ctx))
+        val dao = TaskDatabase.getDatabase(ctx).taskDao()
+        val due = System.currentTimeMillis() + 120000
+        val item = TaskEntity(title = "Uji alarm standar", reminderAt = due)
+        val id = dao.insertTask(item)
+        val intent = Intent(ctx, ReminderAlarmReceiver::class.java).apply {
+            data = "taskflow://reminder/$id".toUri()
+        }
+        fun pending() = PendingIntent.getBroadcast(ctx, 0, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+        try {
+            assertNull(pending())
+            ReminderScheduler.schedule(ctx, id, due).result.get()
+            assertNotNull(pending())
+            val work = WorkManager.getInstance(ctx).getWorkInfosForUniqueWork(ReminderScheduler.workName(id)).get()
+            assertEquals(1, work.count { !it.state.isFinished })
+        } finally {
+            ReminderScheduler.cancel(ctx, id).result.get()
+            pending()?.cancel()
+            dao.deleteTask(item.copy(id = id))
+        }
+    }
+
     @Test fun restoreAndDeliverByExactAlarmWithoutBackup() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("accessState") == "exact")
         val ctx = ApplicationProvider.getApplicationContext<Context>()

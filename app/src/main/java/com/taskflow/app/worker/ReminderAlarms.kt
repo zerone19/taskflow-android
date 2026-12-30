@@ -23,20 +23,28 @@ internal object ReminderAlarms {
             data = "taskflow://reminder/$id".toUri()
             putExtra(ReminderWorker.KEY_DUE_DATE, due ?: 0L)
         }
-        if (due == null || !available(context)) {
+        if (due == null) {
             val existing = PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
-            if (existing != null) manager.cancel(existing)
+            if (existing != null) {
+                manager.cancel(existing)
+                existing.cancel()
+            }
             return
         }
         val alarm = PendingIntent.getBroadcast(context, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        try {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, alarm)
-        } catch (_: SecurityException) {
-            // Permission can change during scheduling. WorkManager remains queued.
-            Log.w("TaskFlow", "Exact alarm unavailable")
+        if (available(context)) {
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, alarm)
+                return
+            } catch (_: SecurityException) {
+                // Access can be revoked between checking it and setting the alarm.
+                Log.w("TaskFlow", "Exact alarm unavailable, scheduling an inexact alarm")
+            }
         }
+        // WorkManager alone is deferred during Doze. Android may batch this alarm.
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, alarm)
     }
 }
 
@@ -60,14 +68,22 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
 class ReminderRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Unit
-            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
-                if (!ReminderAlarms.available(context)) return
+        val replace = when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> false
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> true
             else -> return
         }
-        WorkManager.getInstance(context).enqueueUniqueWork("restore_reminders",
-            ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ReminderRestoreWorker>().build())
+        val request = OneTimeWorkRequestBuilder<ReminderRestoreWorker>()
+            .setInputData(workDataOf(ReminderRestoreWorker.KEY_REPLACE to replace))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "restore_reminders",
+            if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            request
+        )
     }
 }
 
@@ -75,13 +91,20 @@ class ReminderRestoreWorker(context: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         if (ReminderNotifications.access(ctx) != ReminderAccess.READY) return Result.success()
+        val policy = if (inputData.getBoolean(KEY_REPLACE, false)) {
+            ExistingWorkPolicy.REPLACE
+        } else {
+            ExistingWorkPolicy.KEEP
+        }
         return try {
             val tasks = TaskDatabase.getDatabase(ctx).taskDao().getAllTasks().first()
             for (task in tasks) {
                 val due = task.reminderAt ?: continue
                 if (!task.completed && !task.cancelled && !task.reminderSent && due > System.currentTimeMillis()) {
-                    // Keep existing persistent work, including work that is just about to run.
-                    ReminderScheduler.schedule(ctx, task.id, due, ExistingWorkPolicy.KEEP).result.get()
+                    // Keep existing persistent work on boot/update, replace delays after clock or zone shifts.
+                    withContext(Dispatchers.IO) {
+                        ReminderScheduler.schedule(ctx, task.id, due, policy).result.get()
+                    }
                 }
             }
             Result.success()
@@ -90,5 +113,9 @@ class ReminderRestoreWorker(context: Context, params: WorkerParameters) : Corout
         } catch (e: Exception) {
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
+    }
+
+    companion object {
+        const val KEY_REPLACE = "replace_work"
     }
 }

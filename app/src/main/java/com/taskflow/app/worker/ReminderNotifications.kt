@@ -25,6 +25,8 @@ internal object ReminderNotifications {
     private val delivery = Mutex()
 
     fun access(context: Context): ReminderAccess {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) return ReminderAccess.APP_BLOCKED
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return ReminderAccess.APP_BLOCKED
         if (Build.VERSION.SDK_INT >= 26) {
@@ -44,16 +46,18 @@ internal object ReminderNotifications {
 
     // Both triggers run in this process. Check the persisted flag inside the lock.
     suspend fun deliver(context: Context, id: Long, scheduled: Long?) = delivery.withLock {
-        val dao = TaskDatabase.getDatabase(context).taskDao()
+        val db = TaskDatabase.getDatabase(context)
+        val dao = db.taskDao()
         val task = dao.getTaskById(id) ?: return@withLock
         val due = task.reminderAt ?: return@withLock
         if (!task.shouldNotify(System.currentTimeMillis(), scheduled)) return@withLock
-        if (post(context, task.toDomain())) dao.markReminderSent(id, due)
+        val planName = task.planId?.let { db.planDao().getPlanById(it)?.name }
+        if (post(context, task.toDomain(), planName)) dao.markReminderSent(id, due)
     }
 
-    fun test(context: Context): Boolean = post(context, null)
+    fun test(context: Context): Boolean = post(context, null, null)
 
-    private fun post(context: Context, task: Task?): Boolean {
+    private fun post(context: Context, task: Task?, planName: String?): Boolean {
         if (access(context) != ReminderAccess.READY) return false
         val intent = Intent(context, MainActivity::class.java).apply {
             if (task != null) {
@@ -71,8 +75,14 @@ internal object ReminderNotifications {
         val notification = NotificationCompat.Builder(context, ReminderWorker.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(task?.title ?: "Tes pengingat TaskFlow")
-            .setContentText(if (task == null) "Notifikasi pengingat sudah aktif."
-                else if (task.isEvent) "Pengingat kegiatan" else "Pengingat tugas")
+            .setContentText(
+                when {
+                    task == null -> "Notifikasi pengingat sudah aktif."
+                    planName != null -> "${if (task.isEvent) "Pengingat kegiatan" else "Pengingat tugas"} · $planName"
+                    task.isEvent -> "Pengingat kegiatan"
+                    else -> "Pengingat tugas"
+                }
+            )
             .setPriority(priority)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(PendingIntent.getActivity(context, id, intent,
