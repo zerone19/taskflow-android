@@ -1,42 +1,51 @@
 package com.taskflow.app.ui.planner
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.taskflow.app.data.model.Plan
+import com.taskflow.app.data.model.PlanKind
+import com.taskflow.app.data.model.PlanSection
 import com.taskflow.app.data.model.Priority
 import com.taskflow.app.data.model.Task
 import java.util.Calendar
-import java.util.Locale
 
-internal fun Context.pickDay(day: String?, choose: (String) -> Unit) {
-    val cal = Calendar.getInstance()
-    if (day != null) cal.timeInMillis = day.instant()
-    DatePickerDialog(this, { _, y, m, d ->
-        choose(String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d))
-    }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DATE)).show()
+private enum class DateField(val label: String) {
+    PLAN("Tanggal rencana"), END("Tanggal akhir"), DUE("Tanggal tenggat"), REMINDER("Tanggal pengingat")
 }
 
-private fun Context.pickTime(time: String?, choose: (String) -> Unit) {
-    TimePickerDialog(this, { _, h, m ->
-        choose(String.format(Locale.US, "%02d:%02d", h, m))
-    }, time?.take(2)?.toInt() ?: 9, time?.takeLast(2)?.toInt() ?: 0, true).show()
+private enum class TimeField(val label: String) {
+    START("Jam mulai"), END("Jam akhir"), DUE("Jam tenggat"), REMINDER("Jam pengingat")
+}
+
+internal fun shiftCustomReminder(previous: Task, next: Task, custom: Long): Long = when {
+    previous.startAt != null && next.startAt != null && previous.startAt != next.startAt ->
+        custom + (next.startAt - previous.startAt)
+    previous.startAt == null && next.startAt == null &&
+        previous.dueDay == null && next.dueDay == null &&
+        previous.dueDate != null && next.dueDate != null && previous.dueDate != next.dueDate ->
+        custom + (next.dueDate - previous.dueDate)
+    previous.planDay != null && next.planDay != null && previous.planDay != next.planDay ->
+        custom.shift(Calendar.DATE, previous.planDay.daysUntil(next.planDay))
+    else -> custom
 }
 
 internal class Draft : ViewModel() {
     var original by mutableStateOf<Task?>(null)
+    var baselineReminder by mutableStateOf<Long?>(null)
     var current by mutableStateOf<Task?>(null)
     var offset by mutableStateOf<Int?>(null)
     var custom by mutableStateOf<Long?>(null)
@@ -53,6 +62,12 @@ internal class Draft : ViewModel() {
             else -> null
         }
         if (offset == null) custom = trigger
+        baselineReminder = offset?.let { anchor?.minus(it * 60000L) } ?: custom
+    }
+
+    fun hasUnsavedChanges(result: Task, trigger: Long?): Boolean {
+        val baseline = original?.copy(reminderAt = baselineReminder)
+        return result != baseline || (offset != null && trigger == null)
     }
 }
 
@@ -83,9 +98,17 @@ internal fun Confirm(title: String, message: String, yes: String, no: String,
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: Boolean,
-                    back: () -> Unit, save: (Task) -> Unit, draft: Draft = viewModel()) {
-    val ctx = LocalContext.current
+internal fun Editor(
+    seed: Task,
+    items: List<Task>,
+    defaultOffset: Int,
+    saving: Boolean,
+    back: () -> Unit,
+    save: (Task) -> Unit,
+    draft: Draft = viewModel(),
+    plans: List<Plan> = emptyList(),
+    sections: List<PlanSection> = emptyList()
+) {
     LaunchedEffect(Unit) { draft.start(seed, defaultOffset) }
     val item = draft.current ?: return
     val day = item.planDay ?: item.startAt?.day()
@@ -98,17 +121,14 @@ internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: B
     var error by remember { mutableStateOf<String?>(null) }
     fun leave() {
         if (!saving) {
-            if (result != draft.original || draft.offset != null && trigger == null) discard = true else back()
+            if (draft.hasUnsavedChanges(result, trigger)) discard = true else back()
         }
     }
     fun change(next: Task) {
         error = null
-        val nextAnchor = next.startAt ?: next.dueDate.takeIf { next.dueDay == null }
         val custom = draft.custom
-        if (custom != null && anchor != null && nextAnchor != null && anchor != nextAnchor) {
-            draft.custom = custom + (nextAnchor - anchor)
-        } else if (custom != null && day != null && next.planDay != null && day != next.planDay) {
-            draft.custom = custom.shift(Calendar.DATE, day.daysUntil(next.planDay))
+        if (custom != null) {
+            draft.custom = shiftCustomReminder(item, next, custom)
         }
         if (item.id == 0L && anchor == null && (next.startAt != null ||
                 next.dueDate != null && next.dueDay == null) && draft.custom == null &&
@@ -119,6 +139,65 @@ internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: B
         runCatching { date.instant(time) }.onSuccess(apply).onFailure { error = "Jam lokal tidak tersedia." }
     }
     BackHandler { leave() }
+    var timeField by rememberSaveable { mutableStateOf<TimeField?>(null) }
+    var reminderDay by rememberSaveable { mutableStateOf<String?>(null) }
+    var dateField by rememberSaveable { mutableStateOf<DateField?>(null) }
+    dateField?.let { field ->
+        val initial = when (field) {
+            DateField.PLAN -> day
+            DateField.END -> item.endAt?.day()
+            DateField.DUE -> due
+            DateField.REMINDER -> draft.custom?.day() ?: day ?: due
+        }
+        PlannerDateDialog(field.label, initial, { dateField = null }) { date ->
+            dateField = null
+            val start = item.startAt
+            val end = item.endAt
+            when (field) {
+                DateField.PLAN -> if (start == null || end == null) change(item.copy(planDay = date))
+                    else timed(date, start.clock()) {
+                        change(item.copy(startAt = it, endAt = it + (end - start)))
+                    }
+                DateField.END -> if (end != null) timed(date, end.clock()) { change(item.copy(endAt = it)) }
+                DateField.DUE -> if (item.dueDay == null && item.dueDate != null)
+                    timed(date, item.dueDate.clock()) { change(item.copy(dueDate = it)) }
+                    else change(item.copy(dueDay = date, dueDate = null))
+                DateField.REMINDER -> {
+                    reminderDay = date
+                    timeField = TimeField.REMINDER
+                }
+            }
+        }
+    }
+    timeField?.let { field ->
+        val date = when (field) {
+            TimeField.START -> day
+            TimeField.END -> item.endAt?.day()
+            TimeField.DUE -> due
+            TimeField.REMINDER -> reminderDay
+        }
+        val initial = when (field) {
+            TimeField.START -> item.startAt
+            TimeField.END -> item.endAt
+            TimeField.DUE -> item.dueDate
+            TimeField.REMINDER -> draft.custom
+        }
+        if (date != null) PlannerTimeDialog(field.label, initial?.clock(), { timeField = null }) { time ->
+            timeField = null
+            timed(date, time) { value ->
+                when (field) {
+                    TimeField.START -> change(item.copy(startAt = value))
+                    TimeField.END -> change(item.copy(endAt = value))
+                    TimeField.DUE -> change(item.copy(dueDay = null, dueDate = value))
+                    TimeField.REMINDER -> {
+                        draft.custom = value
+                        draft.offset = null
+                        error = null
+                    }
+                }
+            }
+        }
+    }
     if (discard) Confirm("Buang perubahan?", "Isian belum disimpan.", "Buang perubahan",
         "Lanjut mengedit", { discard = false }, back)
     warning?.let {
@@ -135,7 +214,8 @@ internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: B
                 item.isEvent && day == null -> "Pilih tanggal kegiatan."
                 item.startAt != null && (item.endAt ?: 0) <= item.startAt -> "Akhir harus sesudah mulai."
                 draft.offset != null && trigger == null -> "Pilih jam atau gunakan pengingat khusus."
-                trigger != null && trigger != draft.original?.reminderAt && trigger <= System.currentTimeMillis() ->
+                trigger != null && (item.id == 0L || trigger != draft.original?.reminderAt) &&
+                    trigger <= System.currentTimeMillis() ->
                     "Waktu pengingat sudah lewat."
                 else -> null
             }
@@ -148,21 +228,89 @@ internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: B
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (item.id == 0L) Choices(listOf("Tugas", "Kegiatan"), if (item.isEvent) 1 else 0) {
-            change(item.copy(isEvent = it == 1, dueDate = null, dueDay = null))
+            val event = it == 1
+            if (event != item.isEvent) {
+                change(if (event) item.copy(isEvent = true, dueDate = null, dueDay = null) else item.copy(isEvent = false))
+            }
         }
         OutlinedTextField(item.title, { change(item.copy(title = it)) }, Modifier.fillMaxWidth(),
             label = { Text("Judul") }, singleLine = true)
+        if (plans.isNotEmpty() || item.planId != null) {
+            val chosenPlan = plans.find { it.id == item.planId }
+            val planSections = remember(sections, item.planId) {
+                if (item.planId == null) emptyList() else sections.filter { it.planId == item.planId }
+            }
+            var planMenu by remember { mutableStateOf(false) }
+            Panel {
+                Section(Icons.Default.Flag, "Plan & bagian")
+                Box {
+                    OutlinedButton({ planMenu = true }) {
+                        if (chosenPlan != null) {
+                            Box(Modifier.size(10.dp).background(planAccentColor(chosenPlan.colorHex), CircleShape))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(chosenPlan?.name ?: "Tanpa plan")
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(expanded = planMenu, onDismissRequest = { planMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Tanpa plan") },
+                            onClick = {
+                                planMenu = false
+                                change(item.copy(planId = null, sectionId = null, assignee = null))
+                            }
+                        )
+                        plans.forEach { plan ->
+                            DropdownMenuItem(
+                                text = { Text("${plan.name} · ${plan.kind.label}") },
+                                onClick = {
+                                    planMenu = false
+                                    val same = plan.id == item.planId
+                                    change(
+                                        item.copy(
+                                            planId = plan.id,
+                                            sectionId = if (same) item.sectionId else null,
+                                            assignee = if (plan.kind == PlanKind.COLLABORATION) item.assignee else null
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                if (chosenPlan != null && planSections.isNotEmpty()) {
+                    val labels = listOf("Tanpa bagian") + planSections.map { it.name }
+                    val idx = planSections.indexOfFirst { it.id == item.sectionId } + 1
+                    Choices(labels, idx) { selectedIdx ->
+                        change(item.copy(sectionId = planSections.getOrNull(selectedIdx - 1)?.id))
+                    }
+                }
+                if (chosenPlan != null && chosenPlan.kind == PlanKind.COLLABORATION) {
+                    HorizontalDivider()
+                    Section(Icons.Default.Groups, "Penanggung jawab")
+                    if (chosenPlan.members.isNotEmpty()) {
+                        val memberChoices = listOf("Tidak ada") + chosenPlan.members
+                        val idx = chosenPlan.members.indexOfFirst { it.equals(item.assignee, ignoreCase = true) } + 1
+                        Choices(memberChoices, idx) { selectedIdx ->
+                            change(item.copy(assignee = chosenPlan.members.getOrNull(selectedIdx - 1)))
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = item.assignee.orEmpty(),
+                            onValueChange = { change(item.copy(assignee = it.takeIf { s -> s.isNotBlank() })) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Nama penanggung jawab (opsional)") },
+                            singleLine = true
+                        )
+                    }
+                }
+            }
+        }
         CategoryPicker(item.tags) { change(item.copy(tags = it)) }
         Panel {
             Section(Icons.Default.CalendarMonth, "Rencana")
             FlowRow {
-                OutlinedButton({ ctx.pickDay(day) { date ->
-                    val start = item.startAt
-                    if (start == null) change(item.copy(planDay = date))
-                    else timed(date, start.clock()) {
-                        change(item.copy(startAt = it, endAt = it + (item.endAt!! - start)))
-                    }
-                } }) { Text(day?.instant()?.format("EEEE, d MMM yyyy") ?: "Pilih tanggal") }
+                OutlinedButton({ dateField = DateField.PLAN }) { Text(day?.instant("12:00")?.format("EEEE, d MMM yyyy") ?: "Pilih tanggal") }
                 if (!item.isEvent && day != null) TextButton({
                     change(item.copy(planDay = null, startAt = null, endAt = null))
                 }) { Text("Lepas") }
@@ -177,31 +325,19 @@ internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: B
                 val end = item.endAt
                 if (start != null && end != null) {
                     Row {
-                        TextButton({ ctx.pickTime(start.clock()) { t ->
-                            timed(day, t) { change(item.copy(startAt = it)) }
-                        } }) { Text("Mulai ${start.clock()}") }
-                        TextButton({ ctx.pickTime(end.clock()) { t ->
-                            timed(end.day(), t) { change(item.copy(endAt = it)) }
-                        } }) { Text("Akhir ${end.clock()}") }
+                        TextButton({ timeField = TimeField.START }) { Text("Mulai ${start.clock()}") }
+                        TextButton({ timeField = TimeField.END }) { Text("Akhir ${end.clock()}") }
                     }
-                    TextButton({ ctx.pickDay(end.day()) { d ->
-                        timed(d, end.clock()) { change(item.copy(endAt = it)) }
-                    } }) { Text("Tanggal akhir · ${end.format("d MMM yyyy")}") }
+                    TextButton({ dateField = DateField.END }) { Text("Tanggal akhir · ${end.format("d MMM yyyy")}") }
                 }
             }
             if (!item.isEvent) {
                 HorizontalDivider()
                 Section(Icons.Default.Flag, "Tenggat")
                 FlowRow {
-                    OutlinedButton({ ctx.pickDay(due) { d ->
-                        if (item.dueDay == null && item.dueDate != null)
-                            timed(d, item.dueDate.clock()) { change(item.copy(dueDate = it)) }
-                        else change(item.copy(dueDay = d, dueDate = null))
-                    } }) { Text(due?.instant()?.format("d MMM yyyy") ?: "Tambah tenggat") }
+                    OutlinedButton({ dateField = DateField.DUE }) { Text(due?.instant("12:00")?.format("d MMM yyyy") ?: "Tambah tenggat") }
                     if (due != null) {
-                        TextButton({ ctx.pickTime(item.dueDate?.clock()) { t ->
-                            timed(due, t) { change(item.copy(dueDay = null, dueDate = it)) }
-                        } }) { Text(if (item.dueDay == null) item.dueDate!!.clock() else "Jam") }
+                        TextButton({ timeField = TimeField.DUE }) { Text(if (item.dueDay == null) item.dueDate!!.clock() else "Jam") }
                         TextButton({ change(item.copy(dueDay = null, dueDate = null)) }) { Text("Hapus") }
                     }
                 }
@@ -212,11 +348,8 @@ internal fun Editor(seed: Task, items: List<Task>, defaultOffset: Int, saving: B
             val offsets = listOf(null, 0, 10, 30)
             Choices(listOf("Mati", "Tepat waktu", "−10 mnt", "−30 mnt", "Khusus"),
                 if (draft.custom != null) 4 else offsets.indexOf(draft.offset)) { i ->
-                if (i == 4) ctx.pickDay(day ?: due) { d ->
-                    ctx.pickTime(draft.custom?.clock()) { t ->
-                        timed(d, t) { draft.custom = it; draft.offset = null; error = null }
-                    }
-                } else {
+                if (i == 4) dateField = DateField.REMINDER
+                else {
                     draft.custom = null
                     draft.offset = offsets[i]
                     error = null

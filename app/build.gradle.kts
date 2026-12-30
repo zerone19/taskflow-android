@@ -19,6 +19,25 @@ android {
         versionName = "1.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val localPropsFile = rootProject.file("local.properties")
+        val cloudflareUrl = if (localPropsFile.exists()) {
+            val localProps = Properties()
+            localPropsFile.inputStream().use { localProps.load(it) }
+            localProps.getProperty("cloudflare.room.url")?.trim().orEmpty()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+        } else {
+            ""
+        }
+        buildConfigField("String", "CLOUDFLARE_ROOM_API_URL", "\"$cloudflareUrl\"")
+    }
+
+    // The Indonesian calendar must work offline even on devices using another language.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     sourceSets {

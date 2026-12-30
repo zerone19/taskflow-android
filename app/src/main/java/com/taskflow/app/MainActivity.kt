@@ -18,8 +18,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.taskflow.app.data.model.AppTheme
+import com.taskflow.app.data.model.LocalAccount
+import com.taskflow.app.data.local.LocalAccountPreferences
 import com.taskflow.app.data.local.ThemePreferences
 import com.taskflow.app.data.local.removeRetiredCredentials
+import com.taskflow.app.data.update.AppUpdateChecker
 import kotlinx.coroutines.Dispatchers
 import com.taskflow.app.di.DefaultAppContainer
 import com.taskflow.app.ui.navigation.TaskFlowNavHost
@@ -27,6 +30,7 @@ import com.taskflow.app.ui.theme.TaskFlowTheme
 import com.taskflow.app.worker.ExpiredTaskWorker
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 
@@ -34,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var appContainer: DefaultAppContainer
     private lateinit var themePreferences: ThemePreferences
+    private lateinit var accountPreferences: LocalAccountPreferences
 
     // Android 13+ (API 33+) butuh runtime permission sebelum notifikasi bisa muncul.
     private val requestNotificationPermission = registerForActivityResult(
@@ -78,13 +83,20 @@ class MainActivity : ComponentActivity() {
         appContainer = DefaultAppContainer(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) { removeRetiredCredentials(applicationContext) }
         themePreferences = ThemePreferences(applicationContext)
+        accountPreferences = LocalAccountPreferences(applicationContext)
+        lifecycleScope.launch(Dispatchers.IO) { accountPreferences.ensureInitialized() }
 
         androidx.work.WorkManager.getInstance(applicationContext)
             .cancelUniqueWork(ExpiredTaskWorker.WORK_NAME)
 
         setContent {
             val savedTheme by themePreferences.theme.collectAsState(initial = null)
+            val savedAccount by accountPreferences.account.collectAsState(initial = null)
+            val roomTransport = remember(appContainer) {
+                appContainer.createRoomSyncTransport { BuildConfig.CLOUDFLARE_ROOM_API_URL }
+            }
             val theme = savedTheme ?: return@setContent
+            val localAccount = savedAccount ?: return@setContent
             val darkTheme = theme.resolve(isSystemInDarkTheme()) != AppTheme.LIGHT
 
             SideEffect {
@@ -101,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     TaskFlowNavHost(
                         taskRepository = appContainer.taskRepository,
                         subtaskRepository = appContainer.subtaskRepository,
+                        planRepository = appContainer.planRepository,
                         notificationId = notification.value,
                         consumed = { notification.value = null },
                         requestPermission = ::askForNotifications,
@@ -109,7 +122,15 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope.launch {
                                 themePreferences.setTheme(choice)
                             }
-                        }
+                        },
+                        checkUpdate = { AppUpdateChecker.checkLatest(BuildConfig.VERSION_NAME) },
+                        localAccount = localAccount,
+                        onUpdateAccount = { name, role, colorHex ->
+                            lifecycleScope.launch {
+                                accountPreferences.updateProfile(name, role, colorHex)
+                            }
+                        },
+                        roomSyncTransport = roomTransport
                     )
                 }
             }

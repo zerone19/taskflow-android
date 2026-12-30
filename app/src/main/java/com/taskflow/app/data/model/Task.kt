@@ -32,5 +32,8 @@ data class Task(
     val endAt: Long? = null,
     val dueDay: String? = null,
     val reminderAt: Long? = null,
-    val expiresAt: Long? = null      // epoch millis; null = tidak ada expiry
+    val expiresAt: Long? = null,      // epoch millis; null = tidak ada expiry
+    val planId: Long? = null,
+    val sectionId: Long? = null,
+    val assignee: String? = null
 )

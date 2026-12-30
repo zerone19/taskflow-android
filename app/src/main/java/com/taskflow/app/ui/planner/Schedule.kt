@@ -52,11 +52,11 @@ internal fun Task.range(): String? = when {
         val pattern = if (startAt.day() == endAt.day()) "HH:mm" else "d MMM HH:mm"
         "${startAt.format("d MMM HH:mm")} – ${endAt.format(pattern)}"
     }
-    planDay != null -> "${planDay.instant().format("d MMM yyyy")} · Sepanjang hari"
+    planDay != null -> "${planDay.instant("12:00").format("d MMM yyyy")} · Sepanjang hari"
     else -> null
 }
 
-internal fun Task.dueLabel() = dueDay?.instant()?.format("d MMM yyyy") ?: dueDate?.format("d MMM yyyy HH:mm")
+internal fun Task.dueLabel() = dueDay?.instant("12:00")?.format("d MMM yyyy") ?: dueDate?.format("d MMM yyyy HH:mm")
 
 internal data class Agenda(
     val late: List<Task>, val daily: List<Task>, val sessions: List<Task>, val due: List<Task>
@@ -71,8 +71,8 @@ internal fun agenda(items: List<Task>, day: String, now: Long, today: Boolean): 
     val remaining = active.filterNot { it.planned(day) }
     return Agenda(
         remaining.filter { today && it.late(now) }.sortedBy { it.deadline() },
-        planned.filter { it.planDay != null },
-        planned.filter { it.startAt != null }.sortedBy { it.startAt },
+        planned.filter { it.startAt == null && it.planDay != null },
+        planned.filter { it.startAt != null && it.endAt != null }.sortedBy { it.startAt },
         remaining.filter { it.deadlineDay() == day && !(today && it.late(now)) }.sortedBy { it.deadline() }
     )
 }

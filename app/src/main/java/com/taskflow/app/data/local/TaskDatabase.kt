@@ -7,11 +7,23 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [TaskEntity::class, SubtaskEntity::class], version = 8, exportSchema = false)
+@Database(
+    entities = [
+        TaskEntity::class,
+        SubtaskEntity::class,
+        PlanEntity::class,
+        PlanSectionEntity::class,
+        RoomMessageEntity::class
+    ],
+    version = 10,
+    exportSchema = false
+)
 abstract class TaskDatabase : RoomDatabase() {
 
     abstract fun taskDao(): TaskDao
     abstract fun subtaskDao(): SubtaskDao
+    abstract fun planDao(): PlanDao
+    abstract fun roomMessageDao(): RoomMessageDao
 
     companion object {
         @Volatile
@@ -93,9 +105,73 @@ abstract class TaskDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS plans (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "description TEXT NOT NULL, " +
+                        "kind TEXT NOT NULL, " +
+                        "icon TEXT NOT NULL, " +
+                        "colorHex INTEGER NOT NULL, " +
+                        "startDay TEXT, " +
+                        "targetDay TEXT, " +
+                        "notes TEXT NOT NULL, " +
+                        "status TEXT NOT NULL, " +
+                        "members TEXT NOT NULL, " +
+                        "createdAt INTEGER NOT NULL, " +
+                        "updatedAt INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS plan_sections (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "planId INTEGER NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "position INTEGER NOT NULL, " +
+                        "FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_plan_sections_planId ON plan_sections(planId)")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN planId INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN sectionId INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN assignee TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_tasks_planId ON tasks(planId)")
+            }
+        }
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE plans ADD COLUMN roomCode TEXT")
+                db.execSQL("ALTER TABLE plans ADD COLUMN ownerAccountId TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS room_messages (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "planId INTEGER NOT NULL, " +
+                        "senderAccountId TEXT NOT NULL, " +
+                        "senderName TEXT NOT NULL, " +
+                        "body TEXT NOT NULL, " +
+                        "kind TEXT NOT NULL, " +
+                        "syncState TEXT NOT NULL, " +
+                        "createdAt INTEGER NOT NULL, " +
+                        "FOREIGN KEY(planId) REFERENCES plans(id) ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_room_messages_planId ON room_messages(planId)")
+            }
+        }
+
         internal fun open(context: Context, name: String): TaskDatabase =
             Room.databaseBuilder(context.applicationContext, TaskDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
+                )
                 .build()
 
         fun getDatabase(context: Context): TaskDatabase =

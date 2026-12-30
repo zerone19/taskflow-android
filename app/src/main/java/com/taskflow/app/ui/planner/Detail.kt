@@ -1,6 +1,9 @@
 package com.taskflow.app.ui.planner
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,13 +14,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.taskflow.app.data.model.Plan
+import com.taskflow.app.data.model.PlanSection
 import com.taskflow.app.data.model.Subtask
 import com.taskflow.app.data.model.Task
 import com.taskflow.app.data.repository.SubtaskRepository
 
 @Composable
-internal fun Detail(task: Task, children: SubtaskRepository, edit: () -> Unit, toggle: () -> Unit,
-                    changeCancellation: () -> Unit, remove: () -> Unit, write: (suspend () -> Unit) -> Unit) {
+internal fun Detail(
+    task: Task,
+    children: SubtaskRepository,
+    edit: () -> Unit,
+    toggle: () -> Unit,
+    changeCancellation: () -> Unit,
+    remove: () -> Unit,
+    write: (suspend () -> Unit) -> Unit,
+    plan: Plan? = null,
+    section: PlanSection? = null,
+    onOpenPlan: (Long) -> Unit = {}
+) {
     var confirm by remember { mutableStateOf(false) }
     var cancel by remember { mutableStateOf(false) }
     if (cancel) Confirm("Batalkan jadwal?", "${task.title} tetap tercatat di Activity. Pengingat akan dinonaktifkan.",
@@ -29,6 +44,25 @@ internal fun Detail(task: Task, children: SubtaskRepository, edit: () -> Unit, t
             Section(if (task.isEvent) Icons.Default.Event else Icons.Default.Checklist,
                 if (task.isEvent) "Kegiatan" else "Tugas")
             Text(task.title, style = MaterialTheme.typography.headlineSmall)
+            if (plan != null) {
+                Row(
+                    Modifier.clickable { onOpenPlan(plan.id) }.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.size(10.dp).background(planAccentColor(plan.colorHex), CircleShape))
+                    Text(
+                        buildString {
+                            append("Plan · ${plan.name}")
+                            section?.let { append(" / ${it.name}") }
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            task.assignee?.let { Text("Penanggung jawab · $it", style = MaterialTheme.typography.bodyMedium) }
             Text(task.range() ?: "Tanpa rencana", color = MaterialTheme.colorScheme.primary)
             task.dueLabel()?.let { Text("Tenggat · $it") }
             if (task.cancelled) Text("Cancelled", color = MaterialTheme.colorScheme.error)

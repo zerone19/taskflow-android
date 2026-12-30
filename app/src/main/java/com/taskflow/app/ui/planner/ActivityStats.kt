@@ -54,6 +54,16 @@ internal class ActivityStats(tasks: List<Task>, window: DateWindow?) {
         if (window != null && day !in window.start..window.end) return@mapNotNull null
         ScheduleEntry(task, day, task.scheduleStatus())
     }.sortedWith(compareByDescending<ScheduleEntry> { it.day }.thenBy { it.task.startAt ?: it.task.dueDate })
+
+    fun visibleEntries(filter: ScheduleStatus?, today: String): List<ScheduleEntry> {
+        if (filter == null) return entries
+        val matching = entries.filter { it.status == filter }
+        if (filter != ScheduleStatus.UPCOMING) return matching
+        // Keep overdue items in their existing newest-first order.
+        val (upcoming, overdue) = matching.partition { it.day >= today }
+        return upcoming.sortedBy { it.day } + overdue
+    }
+
     val counts = entries.groupingBy { it.status }.eachCount()
     val total get() = entries.size
     val completed get() = counts[ScheduleStatus.COMPLETED] ?: 0
